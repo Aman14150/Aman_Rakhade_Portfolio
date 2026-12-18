@@ -209,8 +209,7 @@ a {
 .profile-drawer::-webkit-scrollbar { width: 0.45rem; }
 .profile-drawer::-webkit-scrollbar-track { background: transparent; }
 .profile-drawer::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(255,137,91,.36); }
-.profile-drawer:not([hidden]) { animation: profile-enter 200ms ease-out; }
-.profile-drawer[hidden] { display: none; }
+/* Open/close motion lives in ProfileDrawer (Framer Motion): the panel slides in, then its content staggers. */
 
 .profile-drawer-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .profile-drawer-toolbar > span { font-size: 0.85rem; color: #b9c2d2; }
@@ -229,10 +228,6 @@ a {
 .profile-drawer .identity-action-row { gap:.65rem; }
 .profile-drawer .identity-resume-button { padding:.7rem .9rem; }
 .contact-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-@keyframes profile-enter {
-  from { opacity: 0; transform: translateX(-1rem); }
-  to { opacity: 1; transform: translateX(0); }
-}
 
 ::selection {
   background: rgba(255, 107, 53, 0.22);
@@ -1598,10 +1593,13 @@ a {
 
 /* A persistent, non-modal profile rail leaves the page interactive. */
 @media (min-width: 1100px) {
+  /* Drawer styles do not depend on .profile-is-open, so the rail keeps its shape while it slides out. */
+  .portfolio-scene { transition: padding-left 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+  .site-header { transition: left 0.42s cubic-bezier(0.16, 1, 0.3, 1), right 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
   .profile-is-open { padding-left: 21rem; }
-  .profile-is-open .profile-drawer { display:flex; flex-direction:column; width:21rem; z-index:40; }
-  .profile-is-open .profile-drawer .identity-rail { flex:1; min-height:0; }
-  .profile-is-open .profile-drawer .identity-action-row { margin-top:auto; }
+  .profile-drawer { display:flex; flex-direction:column; width:21rem; z-index:40; }
+  .profile-drawer .identity-rail { flex:1; min-height:0; }
+  .profile-drawer .identity-action-row { margin-top:auto; }
   .profile-is-open .site-header { left: 22rem; right: 1rem; max-width: none; }
 }
 @media (max-width: 1099px) {

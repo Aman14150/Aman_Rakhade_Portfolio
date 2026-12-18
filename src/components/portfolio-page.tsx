@@ -16,8 +16,6 @@ import {
   Menu,
   ScanLine,
   Search,
-  X,
-  MapPin,
   Phone,
   Sparkles,
   UserRound,
@@ -41,28 +39,12 @@ import { SkillsGalaxy } from "@/components/skills-galaxy";
 import { BackToTop } from "@/components/back-to-top";
 import { CopyEmailButton } from "@/components/copy-email-button";
 import { DownloadIcon } from "@/components/download-icon";
+import { ProfileDrawer } from "@/components/profile-drawer";
+import { GitHubIcon, LinkedinIcon } from "@/components/social-icons";
 
 // Long sections must reveal as soon as they enter a small viewport.
 const viewport = { once: true, amount: 0.01 };
 const smoothEase = [0.16, 1, 0.3, 1] as const;
-
-function LinkedinIcon({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
-      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-      <rect x="2" y="9" width="4" height="12" />
-      <circle cx="4" cy="4" r="2" />
-    </svg>
-  );
-}
-
-function GitHubIcon({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22" />
-    </svg>
-  );
-}
 
 function HeroIllustration() {
   return (
@@ -275,88 +257,13 @@ function ExperienceList({ items, activeId }: { items: ExperienceItem[]; activeId
   );
 }
 
-function ProfileCard({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className={compact ? "identity-rail identity-rail-compact" : "identity-rail"}>
-      <div className="identity-summary-card">
-        <div className={compact ? "grid gap-4 sm:grid-cols-[5.75rem_1fr] sm:items-center" : "grid gap-4"}>
-          <div className="identity-avatar-shell">
-            <div className="identity-avatar-glow" />
-            <div className="identity-avatar-wrap">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`${BASE}${profile.portrait}`}
-                alt={profile.name}
-                width={320}
-                height={320}
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                className="identity-avatar"
-              />
-            </div>
-          </div>
-
-          <div className={compact ? "identity-name-block sm:text-left" : "identity-name-block"}>
-            <h2 className="identity-name text-white">{profile.name}</h2>
-            <p className="identity-role">{profile.title}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className={compact ? "identity-detail-list sm:grid-cols-2" : "identity-detail-list"}>
-        <div className="identity-detail-item">
-          <Mail className="h-4 w-4 text-orange-200" />
-          <div>
-            <p className="identity-detail-label">Email</p>
-            <a href={`mailto:${profile.email}`} className="identity-detail-value">
-              {profile.email.split("@")[0]}<wbr />@{profile.email.split("@")[1]}
-            </a>
-          </div>
-        </div>
-        <div className="identity-detail-item">
-          <Phone className="h-4 w-4 text-orange-200" />
-          <div>
-            <p className="identity-detail-label">Phone</p>
-            <a href={`tel:${profile.phone.replace(/\s/g, "")}`} className="identity-detail-value">{profile.phone}</a>
-          </div>
-        </div>
-        <div className="identity-detail-item">
-          <MapPin className="h-4 w-4 text-orange-200" />
-          <div>
-            <p className="identity-detail-label">Location</p>
-            <p className="identity-detail-value">{profile.location}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className={compact ? "identity-action-row flex-wrap" : "identity-action-row"}>
-        <a href={`${BASE}${profile.resume}`} download className="identity-resume-button">
-          <DownloadIcon className="h-4 w-4" />
-          Resume
-        </a>
-
-        <div className="identity-social-row">
-          <a href={profile.linkedin} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="LinkedIn profile">
-            <LinkedinIcon className="h-4 w-4" />
-          </a>
-          <a href={profile.github} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="GitHub profile">
-            <GitHubIcon className="h-4 w-4" />
-          </a>
-          <a href={`mailto:${profile.email}`} className="identity-social-link" aria-label="Send email">
-            <Mail className="h-4 w-4" />
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function PortfolioPage() {
   const [activeSection, setActiveSection] = useState("#about");
   const [activeExperienceId, setActiveExperienceId] = useState("experience-0");
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  // Desktop docks the profile as a side rail; smaller screens stack it above the page.
+  const [profileDesktop, setProfileDesktop] = useState(true);
   const profileToggle = useRef<HTMLButtonElement>(null);
   const [showMoreProjects, setShowMoreProjects] = useState(false);
   const anchorNavigationRef = useRef<string | null>(null);
@@ -391,6 +298,7 @@ export function PortfolioPage() {
 
   const toggleProfile = () => {
     const nextOpen = !profileOpen;
+    if (nextOpen) setProfileDesktop(window.matchMedia("(min-width: 1100px)").matches);
     setProfileOpen(nextOpen);
     if (nextOpen && window.innerWidth < 1100) {
       window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
@@ -516,20 +424,11 @@ export function PortfolioPage() {
     <MotionConfig reducedMotion="user">
       <div className={`portfolio-scene ${profileOpen ? "profile-is-open" : ""}`}>
         <a href="#main-content" className="skip-link">Skip to content</a>
-        <aside
-          id="profile-sidebar"
-          className="profile-drawer"
-          aria-label="Profile and contact details"
-          hidden={!profileOpen}
-        >
-          <div className="profile-drawer-toolbar">
-            <span>Profile</span>
-            <button type="button" onClick={(event) => { setProfileOpen(false); if (event.detail === 0) profileToggle.current?.focus(); }} className="profile-close" aria-label="Close profile">
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
-          <ProfileCard />
-        </aside>
+        <ProfileDrawer
+          open={profileOpen}
+          desktop={profileDesktop}
+          onClose={(fromKeyboard) => { setProfileOpen(false); if (fromKeyboard) profileToggle.current?.focus(); }}
+        />
 
         <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32">
           <div className="header-backdrop" aria-hidden="true" />

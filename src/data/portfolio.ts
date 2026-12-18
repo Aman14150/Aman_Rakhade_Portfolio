@@ -229,11 +229,11 @@ export const skillOrbits: SkillOrbit[] = [
     title: "Cloud services",
     label: "Cloud services",
     tone: "cloud",
-    // Azure is where the production work is; AWS and Google Cloud are backed by training badges only.
+    // Terraform provisions the stack; Azure holds the production work, AWS and Google Cloud are training-backed.
     core: {
-      name: "Microsoft Azure",
-      logo: "/skills/microsoftazure.svg",
-      description: "Primary cloud for production work",
+      name: "Terraform",
+      logo: "/skills/terraform.svg",
+      description: "Infrastructure as Code",
     },
     rings: [
       { name: "Google Cloud (training)", logo: "/skills/googlecloud.svg", skills: [

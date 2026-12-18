@@ -1,0 +1,135 @@
+"use client";
+
+import { AnimatePresence, motion, type Variants } from "framer-motion";
+import { Mail, MapPin, Phone, X } from "lucide-react";
+import { profile } from "@/data/portfolio";
+import { DownloadIcon } from "@/components/download-icon";
+import { GitHubIcon, LinkedinIcon } from "@/components/social-icons";
+
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const ease = [0.16, 1, 0.3, 1] as const;
+
+// The panel moves first; its content follows one block at a time.
+// `custom` is true for the desktop side rail (slides from the left) and false for the
+// stacked panel below 1100px (drops in from above), matching the layout in globals.css.
+const panel: Variants = {
+  hidden: (desktop: boolean) => (desktop ? { x: "-100%", opacity: 0.4 } : { y: -16, opacity: 0 }),
+  show: {
+    x: 0,
+    y: 0,
+    opacity: 1,
+    transition: { duration: 0.42, ease, delayChildren: 0.16, staggerChildren: 0.07 },
+  },
+  exit: (desktop: boolean) => ({
+    ...(desktop ? { x: "-100%" } : { y: -12 }),
+    opacity: 0,
+    transition: { duration: 0.24, ease: [0.4, 0, 1, 1] },
+  }),
+};
+
+const item: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease } },
+};
+
+// A list that is itself one staggered step and staggers its own rows.
+const group: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease, staggerChildren: 0.06 } },
+};
+
+const details = [
+  { label: "Email", icon: Mail, href: `mailto:${profile.email}`, value: <>{profile.email.split("@")[0]}<wbr />@{profile.email.split("@")[1]}</> },
+  { label: "Phone", icon: Phone, href: `tel:${profile.phone.replace(/\s/g, "")}`, value: profile.phone },
+  { label: "Location", icon: MapPin, href: undefined, value: profile.location },
+];
+
+export function ProfileDrawer({
+  open,
+  desktop,
+  onClose,
+}: {
+  open: boolean;
+  desktop: boolean;
+  onClose: (fromKeyboard: boolean) => void;
+}) {
+  return (
+    <AnimatePresence custom={desktop}>
+      {open ? (
+        <motion.aside
+          key="profile-drawer"
+          id="profile-sidebar"
+          className="profile-drawer"
+          aria-label="Profile and contact details"
+          custom={desktop}
+          variants={panel}
+          initial="hidden"
+          animate="show"
+          exit="exit"
+        >
+          <motion.div variants={item} className="profile-drawer-toolbar">
+            <span>Profile</span>
+            <button type="button" onClick={(event) => onClose(event.detail === 0)} className="profile-close" aria-label="Close profile">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </motion.div>
+
+          <div className="identity-rail">
+            <motion.div variants={item} className="identity-summary-card">
+              <div className="grid gap-4">
+                <div className="identity-avatar-shell">
+                  <div className="identity-avatar-glow" />
+                  <div className="identity-avatar-wrap">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`${BASE}${profile.portrait}`}
+                      alt={profile.name}
+                      width={320}
+                      height={320}
+                      decoding="async"
+                      className="identity-avatar"
+                    />
+                  </div>
+                </div>
+                <div className="identity-name-block">
+                  <h2 className="identity-name text-white">{profile.name}</h2>
+                  <p className="identity-role">{profile.title}</p>
+                </div>
+              </div>
+            </motion.div>
+
+            <motion.div variants={group} className="identity-detail-list">
+              {details.map(({ label, icon: Icon, href, value }) => (
+                <motion.div key={label} variants={item} className="identity-detail-item">
+                  <Icon className="h-4 w-4 text-orange-200" />
+                  <div>
+                    <p className="identity-detail-label">{label}</p>
+                    {href ? <a href={href} className="identity-detail-value">{value}</a> : <p className="identity-detail-value">{value}</p>}
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+
+            <motion.div variants={group} className="identity-action-row">
+              <motion.a variants={item} href={`${BASE}${profile.resume}`} download className="identity-resume-button">
+                <DownloadIcon className="h-4 w-4" />
+                Resume
+              </motion.a>
+              <div className="identity-social-row">
+                <motion.a variants={item} href={profile.linkedin} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="LinkedIn profile">
+                  <LinkedinIcon className="h-4 w-4" />
+                </motion.a>
+                <motion.a variants={item} href={profile.github} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="GitHub profile">
+                  <GitHubIcon className="h-4 w-4" />
+                </motion.a>
+                <motion.a variants={item} href={`mailto:${profile.email}`} className="identity-social-link" aria-label="Send email">
+                  <Mail className="h-4 w-4" />
+                </motion.a>
+              </div>
+            </motion.div>
+          </div>
+        </motion.aside>
+      ) : null}
+    </AnimatePresence>
+  );
+}
