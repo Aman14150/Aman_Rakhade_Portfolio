@@ -22,7 +22,8 @@ const ibmPlexMono = localFont({
 const SITE_URL = "https://aman14150.github.io/Aman_Rakhade_Portfolio/";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
+  // Origin only: Next already prefixes basePath to file-based metadata URLs (OG image, icons).
+  metadataBase: new URL("https://aman14150.github.io"),
   title: {
     default: "Aman R. Rakhade | AI Engineer",
     template: "%s | Aman R. Rakhade",
@@ -35,8 +36,11 @@ export const metadata: Metadata = {
     "Applied GenAI",
     "Document Intelligence",
     "RAG",
-    "Next.js",
+    "Azure OpenAI",
+    "Azure AI Search",
+    "Python",
     "FastAPI",
+    "Nagpur",
   ],
   alternates: {
     canonical: SITE_URL,
@@ -63,6 +67,8 @@ const jsonLd = {
   "@type": "Person",
   name: "Aman R. Rakhade",
   jobTitle: "AI Engineer",
+  worksFor: { "@type": "Organization", name: "MaSyCoDa Solutions Pvt. Ltd." },
+  alumniOf: { "@type": "CollegeOrUniversity", name: "G H Raisoni College of Engineering and Management, Nagpur" },
   url: SITE_URL,
   email: "amanrakhade14@gmail.com",
   address: {
