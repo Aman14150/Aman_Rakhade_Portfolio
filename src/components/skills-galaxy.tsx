@@ -1,44 +1,88 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { AppWindow, Cloud, Code2, Database, ScanText, Server } from "lucide-react";
-import { skillOrbits } from "@/data/portfolio";
+import {
+  AppWindow,
+  AudioLines,
+  Bot,
+  Brain,
+  BrainCircuit,
+  Cloud,
+  Code2,
+  Database,
+  Globe,
+  Languages,
+  Layers,
+  MessageSquareText,
+  Mic,
+  Pause,
+  Play,
+  ScanText,
+  Search,
+  Server,
+  Sparkles,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
+import { skillOrbits, type Skill, type SkillIconKey, type SkillOrbitTone, type SkillRing } from "@/data/portfolio";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-type Skill = { name: string; logo?: string; icon?: "scan"; mark?: string; description?: string };
-type Ring = { name: string; logo?: string };
+const skillIcons: Record<SkillIconKey, LucideIcon> = {
+  scan: ScanText,
+  brain: Brain,
+  prompt: MessageSquareText,
+  languages: Languages,
+  layers: Layers,
+  search: Search,
+  vector: Database,
+  globe: Globe,
+  bot: Bot,
+  workflow: Workflow,
+  voice: AudioLines,
+  mic: Mic,
+  database: Database,
+  server: Server,
+  app: AppWindow,
+  sparkles: Sparkles,
+};
 
-function RingMark({ ring }: { ring: Ring }) {
+const tabIcons: Record<SkillOrbitTone, LucideIcon> = { ai: BrainCircuit, cloud: Cloud, sky: Code2 };
+
+function RingMark({ ring }: { ring: Omit<SkillRing, "skills"> }) {
+  const Icon = skillIcons[ring.icon ?? "app"];
   return (
     <span className="skills-orbit-mark" aria-hidden="true">
       {ring.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`${BASE}${ring.logo}`} alt="" width={28} height={28} loading="lazy" decoding="async" />
-      ) : ring.name === "Databases" ? <Database size={22} /> : ring.name === "Backend" ? <Server size={22} /> : <AppWindow size={22} />}
+      ) : <Icon size={22} />}
     </span>
   );
 }
 
 function SkillIcon({ skill }: { skill: Skill }) {
+  const Icon = skill.icon ? skillIcons[skill.icon] : null;
   return (
     <span className="skills-galaxy-logo" aria-hidden="true">
       {skill.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`${BASE}${skill.logo}`} alt="" width={32} height={32} loading="lazy" decoding="async" />
-      ) : skill.icon === "scan" ? <ScanText size={26} /> : <span className="skills-galaxy-monogram">{skill.mark}</span>}
+      ) : Icon ? <Icon size={22} /> : <span className="skills-galaxy-monogram">{skill.mark}</span>}
     </span>
   );
 }
 
 type SatelliteProps = { skill: Skill; index: number; count: number; ringIndex: number };
 
-function SkillSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
+function orbitDelay(index: number, count: number, ringIndex: number): CSSProperties {
   const duration = [58, 72, 86][ringIndex];
-  const style = { "--orbit-delay": `${-index * duration / count}s` } as CSSProperties;
+  return { "--orbit-delay": `${-index * duration / count}s` } as CSSProperties;
+}
 
+function SkillSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
   return (
-    <div className="skills-galaxy-satellite" style={style} tabIndex={0} aria-label={skill.name}>
+    <div className="skills-galaxy-satellite" style={orbitDelay(index, count, ringIndex)} tabIndex={0} aria-label={skill.name}>
       <div className="skills-galaxy-satellite-face">
         <SkillIcon skill={skill} />
         <span className="skills-galaxy-satellite-name">{skill.name}</span>
@@ -48,11 +92,8 @@ function SkillSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
 }
 
 function CloudSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
-  const duration = [58, 72, 86][ringIndex];
-  const style = { "--orbit-delay": `${-index * duration / count}s` } as CSSProperties;
-
   return (
-    <div className="skills-cloud-satellite" style={style} tabIndex={0} aria-label={skill.name}>
+    <div className="skills-cloud-satellite" style={orbitDelay(index, count, ringIndex)} tabIndex={0} aria-label={skill.name}>
       <SkillIcon skill={skill} />
       <span className="skills-galaxy-satellite-name">{skill.name}</span>
     </div>
@@ -60,24 +101,30 @@ function CloudSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
 }
 
 export function SkillsGalaxy() {
-  const [selectedTone, setSelectedTone] = useState("sky");
+  const [selectedTone, setSelectedTone] = useState<SkillOrbitTone>(skillOrbits[0].tone);
+  // WCAG 2.2.2: the orbits move continuously, so visitors need a way to stop them.
+  const [paused, setPaused] = useState(false);
   const group = skillOrbits.find((orbit) => orbit.tone === selectedTone) ?? skillOrbits[0];
+  const CoreIcon = tabIcons[group.tone];
 
   return (
-    <div className="skills-galaxy">
+    <div className={`skills-galaxy ${paused ? "skills-galaxy-paused" : ""}`}>
       <div className="skills-galaxy-switcher" role="group" aria-label="Choose skills view" data-active={selectedTone}>
-        {[skillOrbits[1], skillOrbits[0]].map((orbit) => (
-          <button
-            key={orbit.tone}
-            type="button"
-            className="skills-galaxy-switch"
-            aria-pressed={selectedTone === orbit.tone}
-            onClick={() => setSelectedTone(orbit.tone)}
-          >
-            {orbit.tone === "sky" ? <Code2 size={19} aria-hidden="true" /> : <Cloud size={19} aria-hidden="true" />}
-            {orbit.tone === "sky" ? "Full-stack development" : "Cloud services"}
-          </button>
-        ))}
+        {skillOrbits.map((orbit) => {
+          const TabIcon = tabIcons[orbit.tone];
+          return (
+            <button
+              key={orbit.tone}
+              type="button"
+              className="skills-galaxy-switch"
+              aria-pressed={selectedTone === orbit.tone}
+              onClick={() => setSelectedTone(orbit.tone)}
+            >
+              <TabIcon size={19} aria-hidden="true" />
+              {orbit.label}
+            </button>
+          );
+        })}
       </div>
       <section className={`skills-galaxy-card skills-galaxy-${group.tone}`} aria-label={`${group.title} skills`}>
           <div className="skills-orbit-headings" aria-label="Orbit groups">
@@ -117,28 +164,30 @@ export function SkillsGalaxy() {
                 ) : null}
               </div>
             ) : <div className="skills-stack-stage">
-              {group.rings.map((ring, ringIndex) => {
-                return (
-                  <div key={ring.name} role="group" aria-label={`${ring.name} skills`} className={`skills-stack-orbit skills-stack-orbit-${ringIndex}`}>
-                    <h4 className="skills-stack-ring-title"><RingMark ring={ring} />{ring.name}</h4>
-                    <div className="skills-galaxy-rotator">
-                      {ring.skills.map((skill, index) => (
-                        <SkillSatellite
-                          key={skill.name}
-                          skill={skill}
-                          index={index}
-                          count={ring.skills.length}
-                          ringIndex={ringIndex}
-                        />
-                      ))}
-                    </div>
+              {group.rings.map((ring, ringIndex) => (
+                <div key={ring.name} role="group" aria-label={`${ring.name} skills`} className={`skills-stack-orbit skills-stack-orbit-${ringIndex}`}>
+                  <h4 className="skills-stack-ring-title"><RingMark ring={ring} />{ring.name}</h4>
+                  <div className="skills-galaxy-rotator">
+                    {ring.skills.map((skill, index) => (
+                      <SkillSatellite key={skill.name} skill={skill} index={index} count={ring.skills.length} ringIndex={ringIndex} />
+                    ))}
                   </div>
-                );
-              })}
+                </div>
+              ))}
               <div className="skills-stack-core" aria-hidden="true">
-                <Code2 size={23} />
+                <CoreIcon size={23} />
               </div>
             </div>}
+          </div>
+          <div className="skills-galaxy-toolbar">
+            <button
+              type="button"
+              className="skills-motion-toggle"
+              onClick={() => setPaused(!paused)}
+            >
+              {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+              {paused ? "Resume motion" : "Pause motion"}
+            </button>
           </div>
       </section>
     </div>

@@ -12,17 +12,17 @@ export type ProjectEntry = {
 
 export const profile = {
   name: "Aman R. Rakhade",
-  title: "AI Engineer & Software Developer",
+  title: "AI Engineer",
   location: "Nagpur, India",
-  portrait: "/Aman_Photo.jpeg",
+  portrait: "/Aman_Photo.webp",
   email: "amanrakhade14@gmail.com",
   phone: "+91 9637799513",
   linkedin: "https://www.linkedin.com/in/aman-rakhade-0a9488319",
   github: "https://github.com/Aman14150",
   resume: "/Aman_Rakhade_Resume.pdf",
   heroSummary:
-    "I build practical software solutions, choosing the right technologies for each problem.",
-  availability: "For opportunities in AI engineering and full-stack development, get in touch.",
+    "I build production AI workflows on Azure — document extraction, semantic search, and agent-assisted automation — for recruitment, insurance, and healthcare teams.",
+  availability: "Open to AI engineering roles and collaborations. The fastest way to reach me is email.",
 };
 
 export const navigation = [
@@ -51,7 +51,7 @@ export const experiences = [
     bullets: [
       "Delivered responsive web applications using MERN, PHP, SQL, HTML, CSS, and JavaScript across client-facing modules.",
       "Improved page load time by 25% through UI optimization and responsive design improvements.",
-      "Built and implemented REST APIs, streamlining data retrieval and reducing API response time by 30%.",
+      "Built REST APIs for data retrieval used by the client-facing modules.",
     ],
   },
   {
@@ -69,8 +69,7 @@ export const experiences = [
     period: "Sep 2023 - Oct 2023",
     bullets: [
       "Built responsive interfaces using HTML, CSS, JavaScript, and Bootstrap for user-facing web experiences.",
-      "Improved user engagement by 20% through stronger layout and interaction quality.",
-      "Reduced bounce rate by 30% with more usable, performance-aware frontend implementation.",
+      "Improved layout, interaction quality, and frontend performance on user-facing pages.",
     ],
   },
 ];
@@ -79,41 +78,41 @@ export const projects: ProjectEntry[] = [
   {
     title: "TalentMatchAI",
     subtitle: "AI resume screening platform",
-    period: "Dec 2025 - Present",
+    period: "Jan 2026 - Feb 2026",
     description:
       "A recruiter workflow that turns unstructured resumes into ranked shortlists with clear scoring and faster review.",
     problem:
       "Resumes arrived in different formats, making manual comparison slow and inconsistent.",
     solution:
       "Extracted resume text, matched skills and experience to job requirements, and showed reviewers a 100-point score with a clear breakdown.",
-    impact: "Reduced manual screening effort by approximately 80%, with a transparent 100-point scoring model.",
+    impact: "Reduced manual screening effort by ~80%, with an explainable 100-point score for every candidate.",
     stack: ["Python", "FastAPI", "React", "Azure OpenAI", "Document Intelligence", "Azure Web App"],
     // The previous public demo returns HTTP 403; direct visitors to Contact.
   },
   {
     title: "Cognitive Claims Intelligence",
     subtitle: "AI analysis for claims, policies, and financial documents",
-    period: "Dec 2025 - Jun 2026",
+    period: "Jan 2026 - May 2026",
     description:
       "A searchable claims workspace connecting policy information, claim decisions, and financial summaries.",
     problem:
       "Fragmented claims, policy, and financial records required extensive manual investigation and made decisions difficult to explain.",
     solution:
       "Combined claim, policy, and financial records into a searchable workspace so teams could check eligibility, understand decisions, and prepare payment summaries.",
-    impact: "The solution reports 99.8% model accuracy and standardized outputs for reporting and reconciliation.",
+    impact: "99.8% field-extraction accuracy, with standardized outputs for reporting and reconciliation.",
     stack: ["SharePoint", "Azure Document Intelligence", "Synapse", "Data Lake", "Microsoft Fabric", "Azure AI Search", "Azure OpenAI"],
   },
   {
     title: "AI Fax Processing Integration",
     subtitle: "Clinical fax intake and NextGen workflow integration",
-    period: "Feb 2026 - Present",
+    period: "Feb 2026 - Dec 2026",
     description:
       "An automated clinical fax workflow for classification, extraction, patient matching, and task routing.",
     problem:
       "Manual fax review and inconsistent patient information slowed routing and increased the risk of incomplete records.",
     solution:
       "Classified incoming faxes, extracted patient details, matched existing records, and created NextGen tasks. Incomplete or unclear documents were sent to staff for review.",
-    impact: "Reported solution accuracy improved from 90.3% to 93.4%; accuracy above 95% remains an enhancement target.",
+    impact: "Solution accuracy improved from 90.3% to 93.4%, with unclear documents routed to staff review.",
     stack: ["Azure AI Content Understanding", "Logic Apps", "Azure Functions", "OneLake", "SQL Server", "NextGen EMR"],
   },
   {
@@ -126,7 +125,7 @@ export const projects: ProjectEntry[] = [
       "Routine patient calls occupied reception teams and contributed to missed calls and longer wait times.",
     solution:
       "Designed voice and chat support for hospital questions, doctor availability, and appointment booking or changes, with handoff to staff when needed.",
-    impact: "The solution reports a 60-70% reduction in routine interactions and supports 24/7 patient assistance.",
+    impact: "Handles routine enquiries, doctor lookups, and bookings around the clock, with handoff to staff when needed.",
     stack: ["ElevenLabs", "RAG", "Azure Functions", "Azure Table Storage", "Microsoft Graph", "Microsoft 365 Calendar"],
   },
   {
@@ -144,15 +143,15 @@ export const projects: ProjectEntry[] = [
   },
   {
     title: "Diabetes Prediction System",
-    subtitle: "ML prediction web application",
+    subtitle: "Learning project: ML web application",
     period: "Oct 2025",
     description:
-      "A clinical-style prediction workflow combining model inference, dashboards, and stored patient data.",
+      "A beginner machine-learning project that puts a trained classifier behind a simple web app.",
     problem:
-      "Prediction workflows for patient assessment needed to be faster and easier to use in a web environment.",
+      "I wanted hands-on practice taking a model from training to a working web application.",
     solution:
-      "Built a Flask application using Random Forest, MySQL-backed records, and an interactive prediction dashboard.",
-    impact: "Reached 92% model accuracy and improved prediction efficiency by 30%.",
+      "Trained a Random Forest classifier and served it through a Flask app with a prediction form, a results dashboard, and MySQL-stored records.",
+    impact: "End-to-end ML basics in one app: model training, inference behind a web form, and stored results.",
     stack: ["Python", "Flask", "MySQL", "JavaScript", "HTML5", "CSS3"],
     // Public demo timed out during review; use the contact action until reliable.
   },
@@ -166,7 +165,7 @@ export const projects: ProjectEntry[] = [
       "Clinic operations needed cleaner appointment handling and stronger access control across staff workflows.",
     solution:
       "Built a Spring Boot system with role-based login, CRUD modules, dashboards, and optimized service-layer queries.",
-    impact: "Improved appointment tracking efficiency by 30%.",
+    impact: "Appointments, staff, and records managed from one dashboard with role-based access.",
     stack: ["Java", "Spring Boot", "Hibernate", "MySQL", "JavaScript"],
   },
   {
@@ -179,42 +178,75 @@ export const projects: ProjectEntry[] = [
       "Teams needed a shared task workflow with clear ownership, chat, and role-based access.",
     solution:
       "Built a MERN dashboard with task management, authentication, role controls, and socket-based communication.",
-    impact: "Improved reported team productivity by 20%.",
+    impact: "Task tracking, team chat, and role-based access in one shared dashboard.",
     stack: ["React", "Node.js", "Express", "MongoDB", "Bootstrap"],
   },
 ];
 
-type Skill = { name: string; logo?: string; icon?: "scan"; mark?: string; description?: string };
-type SkillOrbitBase = {
+// Icons without a brand logo; the skills galaxy maps each key to a lucide icon.
+export type SkillIconKey =
+  | "scan" | "brain" | "prompt" | "languages" | "layers" | "search" | "vector" | "globe"
+  | "bot" | "workflow" | "voice" | "mic" | "database" | "server" | "app" | "sparkles";
+export type Skill = { name: string; logo?: string; icon?: SkillIconKey; mark?: string; description?: string };
+export type SkillRing = { name: string; logo?: string; icon?: SkillIconKey; skills: Skill[] };
+export type SkillOrbitTone = "ai" | "cloud" | "sky";
+export type SkillOrbit = {
   title: string;
-  tone: string;
+  label: string;
+  tone: SkillOrbitTone;
   core?: Skill;
-};
-type SkillOrbit = SkillOrbitBase & {
-  rings: { name: string; logo?: string; skills: Skill[] }[];
+  rings: SkillRing[];
 };
 
+// Order is the tab order; the first orbit is shown by default.
 export const skillOrbits: SkillOrbit[] = [
   {
+    title: "AI engineering",
+    label: "AI & GenAI",
+    tone: "ai",
+    rings: [
+      { name: "GenAI core", icon: "brain", skills: [
+        { name: "LLMs", icon: "brain" },
+        { name: "Prompt Engineering", icon: "prompt" },
+        { name: "NLP", icon: "languages" },
+      ] },
+      { name: "Retrieval & documents", icon: "layers", skills: [
+        { name: "RAG", icon: "layers" },
+        { name: "Semantic Search", icon: "search" },
+        { name: "OCR", icon: "scan" },
+        { name: "Qdrant", icon: "vector" },
+        { name: "Crawl4AI", icon: "globe" },
+      ] },
+      { name: "Agents & voice", icon: "bot", skills: [
+        { name: "Agentic AI", icon: "bot" },
+        { name: "Workflow Automation", icon: "workflow" },
+        { name: "ElevenLabs", icon: "voice" },
+        { name: "Whisper", icon: "mic" },
+      ] },
+    ],
+  },
+  {
     title: "Cloud services",
+    label: "Cloud services",
     tone: "cloud",
+    // Azure is where the production work is; AWS and Google Cloud are backed by training badges only.
     core: {
-      name: "Terraform",
-      logo: "/skills/terraform.svg",
-      description: "Infrastructure as Code",
+      name: "Microsoft Azure",
+      logo: "/skills/microsoftazure.svg",
+      description: "Primary cloud for production work",
     },
     rings: [
-      { name: "Google Cloud", logo: "/skills/googlecloud.svg", skills: [
-        { name: "Vertex AI", logo: "/skills/cloud/vertex-ai.svg" },
-        { name: "Gemini API", logo: "/skills/cloud/gemini-api.svg" },
-        { name: "Document AI", logo: "/skills/cloud/document-ai.svg" },
+      { name: "Google Cloud (training)", logo: "/skills/googlecloud.svg", skills: [
+        { name: "Gemini Code Assist", logo: "/skills/cloud/gemini-api.svg" },
+        { name: "Cloud Functions", logo: "/skills/googlecloud.svg" },
+        { name: "API Gateway", mark: "API" },
       ] },
-      { name: "AWS", logo: "/skills/amazonwebservices.svg", skills: [
+      { name: "AWS (training)", logo: "/skills/amazonwebservices.svg", skills: [
         { name: "Amazon Bedrock", logo: "/skills/cloud/amazon-bedrock.svg" },
         { name: "SageMaker AI", logo: "/skills/cloud/sagemaker-ai.svg" },
         { name: "Amazon Q", logo: "/skills/cloud/amazon-q.svg" },
       ] },
-      { name: "Microsoft Azure", logo: "/skills/microsoftazure.svg", skills: [
+      { name: "Azure (production)", logo: "/skills/microsoftazure.svg", skills: [
         { name: "Content Understanding", icon: "scan" },
         { name: "Microsoft Foundry", logo: "/skills/cloud/microsoft-foundry.svg" },
         { name: "Azure OpenAI", logo: "/skills/cloud/azure-openai.svg" },
@@ -229,23 +261,24 @@ export const skillOrbits: SkillOrbit[] = [
   },
   {
     title: "Full stack",
+    label: "Full stack",
     tone: "sky",
     rings: [
-      { name: "Databases", skills: [
+      { name: "Databases", icon: "database", skills: [
         { name: "MySQL", logo: "/skills/mysql.svg" },
         { name: "MongoDB", logo: "/skills/mongodb.svg" },
-        { name: "PostgreSQL", logo: "/skills/postgresql.svg" },
+        { name: "SQL Server", mark: "SQL" },
       ] },
-      { name: "Backend", skills: [
+      { name: "Backend", icon: "server", skills: [
         { name: "Python", logo: "/skills/python.svg" },
         { name: "Java", logo: "/skills/java.svg" },
         { name: "FastAPI", logo: "/skills/fastapi.svg" },
         { name: "Node.js", logo: "/skills/nodejs.svg" },
         { name: "Express.js", logo: "/skills/express.svg" },
+        { name: "Flask", mark: "Fl" },
         { name: "Spring Boot", logo: "/skills/springboot.svg" },
-        { name: "REST APIs", mark: "API" },
       ] },
-      { name: "Frontend", skills: [
+      { name: "Frontend", icon: "app", skills: [
         { name: "React", logo: "/skills/react.svg" },
         { name: "Next.js", logo: "/skills/nextdotjs.svg" },
         { name: "TypeScript", logo: "/skills/typescript.svg" },

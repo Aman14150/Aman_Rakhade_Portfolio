@@ -1849,10 +1849,11 @@ a {
 /* One focused galaxy at a time, chosen from the two skill views. */
 .skills-galaxy { width:min(100%,76rem); margin-inline:auto; }
 .skills-galaxy-switcher { position:relative; display:flex; gap:.5rem; margin-bottom:.7rem; isolation:isolate; }
-.skills-galaxy-switcher::before,.skills-galaxy-switcher::after { position:absolute; left:0; width:calc((100% - .5rem)/2); pointer-events:none; transform:translateX(0); transition:transform .38s cubic-bezier(.22,1,.36,1); content:""; }
+.skills-galaxy-switcher::before,.skills-galaxy-switcher::after { position:absolute; left:0; width:calc((100% - 1rem)/3); pointer-events:none; transform:translateX(0); transition:transform .38s cubic-bezier(.22,1,.36,1); content:""; }
 .skills-galaxy-switcher::before { top:0; bottom:0; z-index:-1; border-radius:.65rem; background:linear-gradient(120deg,rgb(142 226 244/.15),rgb(234 155 215/.11) 55%,rgb(245 220 150/.1)); }
 .skills-galaxy-switcher::after { bottom:0; height:2px; background:linear-gradient(90deg,#8ee2f4,#ea9bd7,#f5dc96); }
 .skills-galaxy-switcher[data-active="cloud"]::before,.skills-galaxy-switcher[data-active="cloud"]::after { transform:translateX(calc(100% + .5rem)); }
+.skills-galaxy-switcher[data-active="sky"]::before,.skills-galaxy-switcher[data-active="sky"]::after { transform:translateX(calc(200% + 1rem)); }
 .skills-galaxy-switch { position:relative; display:flex; flex:1; align-items:center; justify-content:center; gap:.55rem; min-height:3rem; padding:.6rem .8rem; border:0; background:transparent; color:#b9c5d4; font:inherit; font-size:.88rem; font-weight:650; cursor:pointer; transition:color .25s ease; }
 .skills-galaxy-switch:hover { color:#fff; }
 .skills-galaxy-switch[aria-pressed="true"] { color:#fff; }
@@ -1882,6 +1883,7 @@ a {
 .skills-galaxy-logo { display:grid; place-items:center; width:2.45rem; height:2.45rem; overflow:hidden; border:1px solid rgb(var(--ring-color)/.65); border-radius:50%; background:#1d293b; box-shadow:0 0 16px rgb(var(--ring-color)/.14); }
 .skills-galaxy-logo img { width:1.55rem; height:1.55rem; border-radius:50%; object-fit:contain; }
 .skills-galaxy-logo img[src$="mysql.svg"] { filter:brightness(1.8); }
+.skills-galaxy-logo svg { width:1.35rem; height:1.35rem; color:rgb(var(--ring-color)); }
 .skills-galaxy-monogram { color:rgb(var(--ring-color)); font-family:var(--font-ibm-plex-mono),monospace; font-size:.75rem; font-weight:700; letter-spacing:-.04em; }
 .skills-galaxy-satellite-name { max-width:5.1rem; color:#e5edf6; font-size:.56rem; font-weight:650; line-height:1.15; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.9); }
 .skills-galaxy-panel .skills-galaxy-satellite-name { position:absolute; bottom:calc(100% + .35rem); left:50%; z-index:8; display:block; width:max-content; max-width:9rem; padding:.2rem .4rem; border-radius:.3rem; background:#101827; color:#fff; font-size:.72rem; line-height:1.2; opacity:0; pointer-events:none; transform:translate(-50%,.25rem); transition:opacity .15s ease,transform .15s ease; }
@@ -1905,11 +1907,19 @@ a {
 .skills-cloud-satellite .skills-galaxy-logo img { width:1.65rem; height:1.65rem; }
 .skills-cloud-satellite .skills-galaxy-logo img[src*="/cloud/amazon-"],.skills-cloud-satellite .skills-galaxy-logo img[src*="/cloud/sagemaker-"] { width:100%; height:100%; border-radius:50%; }
 .skills-cloud-satellite .skills-galaxy-logo svg { width:1.55rem; height:1.55rem; color:#75c6ee; }
+/* Pause control (WCAG 2.2.2). Hovering or focusing inside the orbit also holds it still so labels can be read. */
+.skills-galaxy-paused :is(.skills-galaxy-satellite,.skills-cloud-satellite),
+.skills-galaxy-panel:is(:hover,:focus-within) :is(.skills-galaxy-satellite,.skills-cloud-satellite) { animation-play-state:paused; }
+.skills-galaxy-toolbar { display:flex; justify-content:flex-end; margin-top:.25rem; }
+.skills-motion-toggle { display:inline-flex; align-items:center; gap:.4rem; min-height:2.25rem; padding:.35rem .75rem; border:1px solid rgba(255,255,255,.14); border-radius:999px; background:rgba(15,23,42,.6); color:#cbd5e1; font:inherit; font-size:.75rem; font-weight:600; cursor:pointer; transition:color .2s ease,border-color .2s ease; }
+.skills-motion-toggle:hover { color:#fff; border-color:rgba(142,226,244,.45); }
+.skills-motion-toggle:focus-visible { outline:2px solid #8ee2f4; outline-offset:2px; }
 @keyframes skills-cloud-travel { from { offset-distance:0%; } to { offset-distance:100%; } }
 @keyframes skills-galaxy-enter { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:scale(1); } }
 @media (max-width:520px) { .skills-galaxy-switch { font-size:.75rem; padding:.5rem .35rem; } }
 @container (max-width:420px) {
   .skills-orbit-headings { display:none; }
+  .skills-galaxy-toolbar { display:none; }
   .skills-galaxy-panel { min-height:0; padding:1rem .2rem; }
   .skills-galaxy-panel::before { display:none; }
   .skills-stack-stage { display:grid; gap:.65rem; width:100%; height:auto; animation:none; }
@@ -1944,6 +1954,7 @@ a {
 }
 @media (prefers-reduced-motion:reduce) {
   .skills-orbit-headings { display:none; }
+  .skills-galaxy-toolbar { display:none; }
   .skills-stack-stage { display:grid; gap:.7rem; width:100%; height:auto; animation:none; }
   .skills-stack-orbit { position:relative; inset:auto; display:grid; grid-template-columns:5.2rem minmax(0,1fr); align-items:center; gap:.5rem; padding:.75rem; border-bottom:1px solid rgb(var(--ring-color)/.2); }
   .skills-stack-orbit::before,.skills-stack-core { display:none; }
@@ -2031,3 +2042,32 @@ a {
 .certification-collection-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1rem 1.25rem; border: 1px solid rgba(255,255,255,0.11); border-radius: 1rem; background: rgba(255,255,255,0.035); }
 .certification-collection-row span { color: #cbd5e1; font-size: 0.88rem; }
 @media (max-width: 520px) { .certification-collection-row .hero-secondary-button { width: 100%; justify-content: center; } }
+
+/* Hero name mask reveal: CSS-only so it runs before hydration and never hides the name if JS fails.
+   `backwards` fill drops the clip-path once the reveal ends; the global reduced-motion rule turns it off. */
+.hero-title-name { animation: hero-name-reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards; }
+@keyframes hero-name-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* Download icon: the arrow drops into the tray once on hover or keyboard focus. */
+.download-icon-arrow { transform-box: view-box; }
+:is(a, button):is(:hover, :focus-visible) .download-icon-arrow { animation: download-arrow-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes download-arrow-drop {
+  0% { transform: translateY(0); opacity: 1; }
+  40% { transform: translateY(5px); opacity: 0; }
+  41% { transform: translateY(-7px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Copy email: icon crossfades to a tick (see CopyEmailButton). */
+.contact-copy-button { display: inline-flex; align-items: center; gap: 0.5rem; }
+.copy-icon-swap { position: relative; display: inline-grid; width: 1rem; height: 1rem; }
+.copy-icon { display: grid; place-items: center; grid-area: 1 / 1; }
+
+/* Back to top: sits below the sticky header (z 60) and the profile drawer. */
+.back-to-top { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 55; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; background: linear-gradient(150deg, rgba(30, 37, 55, 0.92), rgba(9, 14, 27, 0.92)); color: #e2e8f0; box-shadow: 0 10px 30px rgba(2, 6, 23, 0.45); backdrop-filter: blur(12px); cursor: pointer; transition: border-color 0.2s ease, color 0.2s ease; }
+.back-to-top:hover { border-color: rgba(142, 226, 244, 0.5); color: #fff; }
+.back-to-top:focus-visible { outline: 2px solid #8ee2f4; outline-offset: 3px; }
+.profile-is-open .back-to-top { display: none; }

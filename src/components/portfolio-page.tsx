@@ -10,7 +10,6 @@ import {
   Award,
   Cpu,
   Database,
-  Download,
   FolderGit2,
   FileText,
   Mail,
@@ -39,6 +38,9 @@ import {
   projects,
 } from "@/data/portfolio";
 import { SkillsGalaxy } from "@/components/skills-galaxy";
+import { BackToTop } from "@/components/back-to-top";
+import { CopyEmailButton } from "@/components/copy-email-button";
+import { DownloadIcon } from "@/components/download-icon";
 
 // Long sections must reveal as soon as they enter a small viewport.
 const viewport = { once: true, amount: 0.01 };
@@ -283,7 +285,7 @@ function ProfileCard({ compact = false }: { compact?: boolean }) {
             <div className="identity-avatar-wrap">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`${BASE}${profile.portrait}?v=2`}
+                src={`${BASE}${profile.portrait}`}
                 alt={profile.name}
                 width={320}
                 height={320}
@@ -330,7 +332,7 @@ function ProfileCard({ compact = false }: { compact?: boolean }) {
 
       <div className={compact ? "identity-action-row flex-wrap" : "identity-action-row"}>
         <a href={`${BASE}${profile.resume}`} download className="identity-resume-button">
-          <Download className="h-4 w-4" />
+          <DownloadIcon className="h-4 w-4" />
           Resume
         </a>
 
@@ -356,7 +358,6 @@ export function PortfolioPage() {
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileToggle = useRef<HTMLButtonElement>(null);
-  const [copyStatus, setCopyStatus] = useState("");
   const [showMoreProjects, setShowMoreProjects] = useState(false);
   const anchorNavigationRef = useRef<string | null>(null);
   const anchorNavigationTimerRef = useRef<number | null>(null);
@@ -556,11 +557,11 @@ export function PortfolioPage() {
                       <span className="hero-title-intro">Hello, I&apos;m</span>
                       <span className="hero-title-name">Aman Rakhade</span>
                     </h1>
-                    <p className="hero-role">{profile.title}</p>
+                    <p className="hero-role">{profile.title} at {experiences[0].company}</p>
                     <p className="hero-summary text-slate-300">{profile.heroSummary}</p>
                   </motion.div>
                   <motion.div variants={fadeUp} className="hero-actions">
-                    <a href={`${BASE}${profile.resume}`} download className="hero-secondary-button"><Download className="h-4 w-4" />Resume</a>
+                    <a href={`${BASE}${profile.resume}`} download className="hero-secondary-button"><DownloadIcon className="h-4 w-4" />Resume</a>
                     <span className="hero-social-pair">
                       <a href={profile.github} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="GitHub profile"><GitHubIcon className="h-5 w-5" /></a>
                       <a href={profile.linkedin} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="LinkedIn profile"><LinkedinIcon className="h-5 w-5" /></a>
@@ -686,13 +687,7 @@ export function PortfolioPage() {
                     <a href={`mailto:${profile.email}`} className="contact-primary-link">
                       <span>{profile.email}</span><ArrowUpRight className="h-6 w-6" aria-hidden="true" />
                     </a>
-                    <div className="contact-feature-footer">
-                      <button type="button" className="contact-copy-button" onClick={async () => {
-                        try { await navigator.clipboard.writeText(profile.email); setCopyStatus("Email copied."); }
-                        catch { setCopyStatus("Copy unavailable. Select the email address above to copy it manually."); }
-                      }}>Copy email</button>
-                      <p role="status" className="contact-copy-status">{copyStatus}</p>
-                    </div>
+                    <CopyEmailButton email={profile.email} />
                   </div>
                   <div className="contact-links">
                     <a href={`tel:${profile.phone.replace(/\s/g, "")}`} className="contact-row"><span className="contact-link-icon"><Phone className="h-5 w-5" aria-hidden="true" /></span><span className="contact-link-copy"><small>Phone</small><strong>{profile.phone}</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
@@ -703,6 +698,7 @@ export function PortfolioPage() {
               </div>
             </motion.section>
           </main>
+          <BackToTop focusTargetId="main-content" />
         </div>
       </div>
     </MotionConfig>
