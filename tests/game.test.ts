@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projects, skillGroups } from "../src/data/portfolio.ts";
-import { crashOf, harmOf, heal, kinds, laserOf, LIFE, pointsFor, touchOf, waveOf, type Kind } from "../src/game/battle.ts";
+import { CALM_S, crashOf, harmOf, heal, IGNORE_S, kinds, laserOf, LIFE, pointsFor, touchOf, waveOf, type Kind } from "../src/game/battle.ts";
 import { ARRIVE, boostRings, listOf, MAP, NEBO_GAP, nextPlanet, planets, skillStars, START, STATION_GAP } from "../src/game/planets.ts";
 import { comboPitch, recipes, type Tone } from "../src/game/sound.ts";
 import { defenceOf, eitherOf, newsOf, targetsOf, threatOf, threats, titleOf } from "../src/game/threats.ts";
@@ -113,6 +113,11 @@ test("one matching skill is enough to be ready for a threat", () => {
 test("flying into an invader costs more life than a shot, but never all of it", () => {
   for (const kind of Object.keys(kinds) as Kind[]) assert.ok(touchOf(kind) > kinds[kind].hurt && touchOf(kind) <= LIFE / 5, kind);
   assert.ok(crashOf(0.55) >= 4 && crashOf(1.8) <= 10 && crashOf(1.8) > crashOf(0.55));
+});
+
+test("ignored invaders wait at least 20 seconds before they fly away", () => {
+  assert.ok(IGNORE_S >= 20, "owner's rule: at least 20 s");
+  assert.ok(IGNORE_S >= CALM_S, "never shorter than the calm before an attack");
 });
 
 test("skills make the laser better, and quick wins score more, up to a limit", () => {

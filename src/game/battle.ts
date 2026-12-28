@@ -35,6 +35,13 @@ export const CALM_S = 20;
 /** After a visit to a planet there is always at least this much left. */
 export const CALM_LEAST_S = 10;
 
+/**
+ * Invaders that are left alone this long fly away (owner's rule: at least 20 s).
+ * Time stops while Nebo is close and facing them, or flying towards the planet, and starts again from 0
+ * after every hit, so they never leave in the middle of a fight or just as Nebo arrives. Leaving gives no points, and the same attack comes back next time.
+ */
+export const IGNORE_S = 20;
+
 /** Life Nebo loses by flying into an invader: more than a shot takes, so keeping a distance pays off. */
 export const touchOf = (kind: Kind) => Math.round(kinds[kind].hurt * 1.6);
 

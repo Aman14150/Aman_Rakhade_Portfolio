@@ -4,7 +4,7 @@ import {
   Sprite, SpriteMaterial, AdditiveBlending, type Texture, TorusGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CALM_S, harmOf, healthOf, kinds, pointsFor, touchOf, waveOf, type Kind } from "@/game/battle";
+import { CALM_S, harmOf, healthOf, IGNORE_S, kinds, pointsFor, touchOf, waveOf, type Kind } from "@/game/battle";
 import type { Effects } from "@/game/effects";
 import { paintTag } from "@/game/paint";
 import type { Planet } from "@/game/planets";
@@ -19,6 +19,10 @@ export type Tally = { round: number; score: number };
 
 const ARRIVE_S = 3.2;
 const COMBO_S = 3.5;
+/** How long ignored invaders take to fly away. */
+const LEAVE_S = 1.6;
+/** Closing in faster than this (units a second) counts as heading for the attack. */
+const HEADING = 2;
 /** Their shots are slow enough to dodge. */
 const SHOT_SPEED = 12;
 const SHOT_HIT = 1;
@@ -182,6 +186,9 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
   const focus = new Vector3(); // the middle of the attackers, or the planet while they are still on their way
   let narrow = 1; // on an upright phone they stay closer together, so they fit on the screen
   let fighting = false; // Nebo is close, and looks the right way
+  let ignored = 0; // seconds the attack has been left alone
+  let lastGap = Infinity; // Nebo's distance to the attacked planet a frame ago
+  let leaving: Array<{ foe: Foe; way: Vector3; time: number }> = [];
 
   /* Their shots at Nebo: glowing balls */
   const shotShape = new SphereGeometry(0.17, 14, 10);
@@ -258,6 +265,8 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       .sort((a, b) => centre(a).distanceTo(ahead) - centre(b).distanceTo(ahead))[0];
     last = planet;
     shield = 100;
+    ignored = 0;
+    lastGap = Infinity;
     wave = waveOf(tally.round);
     const middle = centre(planet);
     front = Math.atan2(nebo.x - middle.x, nebo.z - middle.z);
@@ -290,11 +299,14 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     });
   };
 
-  const remove = (foe: Foe) => {
+  const drop = (foe: Foe) => {
     group.remove(foe.body);
     foe.mesh.material.dispose();
     foe.halo.material.dispose();
     foe.tag.material.dispose();
+  };
+  const remove = (foe: Foe) => {
+    drop(foe);
     foes = foes.filter((item) => item !== foe);
   };
 
@@ -305,11 +317,42 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     }
   };
 
+  /** Left alone too long: they give up and fly off. No points, and the same attack comes back next time. */
+  const giveUp = (middle: Vector3) => {
+    hear("leave", middle);
+    for (const foe of foes) {
+      if (calm || foe.age <= 0) drop(foe);
+      else leaving.push({ foe, way: foe.at.clone().sub(middle).setY(0).normalize().setY(0.55), time: 0 });
+    }
+    foes = [];
+    planet = null;
+    wait = CALM_S;
+    clear();
+    tell(false, null);
+  };
+  /** Flying away: faster and smaller until they are gone. */
+  const moveLeaving = (dt: number, eye: Vector3) => {
+    for (const item of leaving) {
+      item.time += dt;
+      const { foe } = item;
+      const done = Math.min(1, item.time / LEAVE_S);
+      foe.at.addScaledVector(item.way, dt * (6 + done * 40));
+      foe.body.position.copy(foe.at);
+      foe.body.lookAt(eye);
+      foe.body.scale.setScalar(looks[foe.kind].size * (1 - done) ** 0.7);
+      foe.halo.material.opacity = 0.4 * (1 - done);
+      if (done >= 1) drop(foe);
+    }
+    leaving = leaving.filter((item) => item.time < LEAVE_S);
+  };
+
   return {
     group,
     /** Sends everyone away and starts again from the first attack. */
     reset() {
       for (const foe of [...foes]) remove(foe);
+      for (const { foe } of leaving) drop(foe);
+      leaving = [];
       clear();
       planet = null;
       wait = CALM_S;
@@ -331,6 +374,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     /** Leaves time to breathe after a visit to a planet. */
     rest(seconds: number) { if (planet === null) wait = Math.max(wait, seconds); },
     hit(foe: Foe, power: number) {
+      ignored = 0;
       foe.health -= power;
       foe.hit = 1;
       const { glow: color, size } = looks[foe.kind];
@@ -372,6 +416,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
         globe.material.color.copy(WHITE).lerp(SICK, sick[index] * 0.92);
       });
       if (!awake) return;
+      if (leaving.length) moveLeaving(dt, eye);
       if (comboLeft > 0 && (comboLeft -= dt) <= 0) {
         combo = 0;
         onScore(tally.score, 0);
@@ -385,7 +430,12 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       const { radius } = worlds[planet].planet;
       const middle = centre(planet);
       front += shortest(Math.atan2(nebo.x - middle.x, nebo.z - middle.z) - front) * Math.min(1, dt * 1.1);
-      const near = Math.hypot(middle.x - nebo.x, middle.z - nebo.z) < radius + 34;
+      const gapNow = Math.hypot(middle.x - nebo.x, middle.z - nebo.z);
+      const near = gapNow < radius + 34;
+      const heading = (lastGap - gapNow) / Math.max(dt, 1e-3) > HEADING;
+      lastGap = gapNow;
+      if (near && fighting) ignored = 0; // close and facing them (`fighting` is from the last frame)
+      else if (!heading && (ignored += dt) >= IGNORE_S) return giveUp(middle);
       let there = 0;
       for (const foe of foes) {
         foe.age += dt;
