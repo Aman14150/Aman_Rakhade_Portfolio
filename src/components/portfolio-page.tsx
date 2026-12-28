@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH ?? "");
 
@@ -30,12 +30,20 @@ import {
   badgeCollectionUrl,
   certificationGroups,
   certifications,
+  education,
   experiences,
   navigation,
   profile,
   projects,
+  type ProjectEntry,
 } from "@/data/portfolio";
 import { SkillsGalaxy } from "@/components/skills-galaxy";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useReveal } from "@/components/use-reveal";
+import { useDepth } from "@/components/use-depth";
+import type { Step } from "@/guide/engine";
+import { useGuide } from "@/guide/use-guide";
+import { Nebo } from "@/robot/nebo";
 import { BackToTop } from "@/components/back-to-top";
 import { CopyEmailButton } from "@/components/copy-email-button";
 import { DownloadIcon } from "@/components/download-icon";
@@ -125,12 +133,14 @@ function ProjectVisual({ variant }: { variant: "talent" | "claims" | "fax" }) {
   );
 }
 
+// Cards swing up from below, as if the page had depth.
 const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 44, rotateX: 16, transformPerspective: 1100 },
   show: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: smoothEase },
+    rotateX: 0,
+    transition: { duration: 0.6, ease: smoothEase },
   },
 };
 
@@ -141,6 +151,23 @@ const stagger: Variants = {
     transition: { staggerChildren: 0.09, delayChildren: 0.06 },
   },
 };
+
+function ProjectShots({ images }: { images: ProjectEntry["images"] }) {
+  if (!images) return null;
+  return (
+    <div className="project-shots">
+      {images.map((image) => (
+        <figure key={image.src}>
+          <a href={`${BASE}${image.src}`} target="_blank" rel="noreferrer" aria-label={`Open full size: ${image.alt}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${BASE}${image.src}`} alt={image.alt} width={image.width} height={image.height} loading="lazy" decoding="async" />
+          </a>
+          <figcaption>{image.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
 
 const projectRowAccents = [
   "project-row-accent-cyan",
@@ -225,12 +252,10 @@ function ExperienceList({ items, activeId }: { items: ExperienceItem[]; activeId
   return (
     <div className="experience-list">
       {items.map((item) => (
-        <motion.article
+        <article
           key={item.id}
+          id={item.id}
           data-experience-id={item.id}
-          variants={fadeUp}
-          initial={false}
-          animate="show"
           className={`experience-entry ${item.id === activeId ? "experience-entry-active" : ""}`}
         >
           <div className="experience-marker" aria-hidden="true"><BriefcaseBusiness className="h-4 w-4" /></div>
@@ -251,7 +276,7 @@ function ExperienceList({ items, activeId }: { items: ExperienceItem[]; activeId
               )}
             </div>
           </div>
-        </motion.article>
+        </article>
       ))}
     </div>
   );
@@ -259,7 +284,8 @@ function ExperienceList({ items, activeId }: { items: ExperienceItem[]; activeId
 
 export function PortfolioPage() {
   const [activeSection, setActiveSection] = useState("#about");
-  const [activeExperienceId, setActiveExperienceId] = useState("experience-0");
+  useReveal();
+  const [activeExperienceId, setActiveExperienceId] = useState(`job-${experiences[0].id}`);
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   // Desktop docks the profile as a side rail; smaller screens stack it above the page.
@@ -270,9 +296,19 @@ export function PortfolioPage() {
   const anchorNavigationTimerRef = useRef<number | null>(null);
   const anchorNavigationReleaseRef = useRef<(() => void) | null>(null);
   const [featuredProject, ...remainingProjects] = projects;
-  const otherProjects = showMoreProjects ? remainingProjects : remainingProjects.slice(0, 2);
-  const experienceItems: ExperienceItem[] = experiences.map((experience, index) => ({
-    id: `experience-${index}`,
+  const [focusSkill, setFocusSkill] = useState<{ name: string; id: number } | null>(null);
+  // Before Nebo goes somewhere, open whatever hides it.
+  const onStep = useCallback((step: Step) => {
+    if (step.project && projects.findIndex((project) => project.id === step.project) > 2) setShowMoreProjects(true);
+    setFocusSkill((old) => (step.skill ? { name: step.skill, id: (old?.id ?? 0) + 1 } : null));
+    setProfileOpen(false);
+  }, []);
+  const guide = useGuide(onStep);
+  const { ask, open: guideOpen } = guide;
+  const askAboutSkill = useCallback((name: string) => void ask(`Does he know ${name}?`), [ask]);
+  useDepth();
+  const experienceItems: ExperienceItem[] = experiences.map((experience) => ({
+    id: `job-${experience.id}`,
     title: experience.role,
     organization: experience.company,
     period: experience.period,
@@ -432,7 +468,7 @@ export function PortfolioPage() {
 
         <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32">
           <div className="header-backdrop" aria-hidden="true" />
-          <header className="site-header">
+          <header className="top-bar">
             <button
               type="button"
               className="profile-toggle"
@@ -444,8 +480,11 @@ export function PortfolioPage() {
             >
               <Menu size={20} aria-hidden="true" /><span>Profile</span>
             </button>
-            <div className="header-nav-wrap"><SectionNavigation activeSection={activeSection} onNavigate={beginAnchorNavigation} /></div>
-            <span className="site-scroll-progress" ref={scrollProgressRef} aria-hidden="true" />
+            <div className="site-header">
+              <div className="header-nav-wrap"><SectionNavigation activeSection={activeSection} onNavigate={beginAnchorNavigation} /></div>
+              <span className="site-scroll-progress" ref={scrollProgressRef} aria-hidden="true" />
+            </div>
+            <ThemeToggle />
           </header>
           <main id="main-content" tabIndex={-1} className="content-body portfolio-main">
             <motion.section id="about" variants={stagger} initial={false} animate="show" className="narrative-shell hero-section anchor-section">
@@ -474,7 +513,7 @@ export function PortfolioPage() {
             <motion.section id="projects" variants={stagger} initial="hidden" whileInView="show" viewport={viewport} className="narrative-shell anchor-section">
               <div className="narrative-section space-y-8 p-6 sm:p-10">
                 <motion.h2 variants={fadeUp} className="section-title text-white">Projects</motion.h2>
-                <motion.article variants={fadeUp} className="project-card project-card-featured">
+                <article id={`project-${featuredProject.id}`} className="project-card project-card-featured">
                   <ProjectVisual variant="talent" />
                   <div className="space-y-5">
                     <h3 className="text-3xl font-semibold tracking-tight text-white">{featuredProject.title}</h3>
@@ -488,14 +527,15 @@ export function PortfolioPage() {
                         <div className="project-story-card"><p className="project-flow-label">What I built</p><p className="project-flow-value">{featuredProject.solution}</p></div>
                         <div className="project-story-card project-story-card-impact"><p className="project-flow-label">Result</p><p className="project-flow-value">{featuredProject.impact}</p></div>
                       </div>
+                      <ProjectShots images={featuredProject.images} />
                     </details>
                   </div>
                   <div className="flex flex-wrap gap-2">{featuredProject.stack.map((item) => <span key={item} className="stack-chip">{item}</span>)}</div>
                   <a href="#contact" onClick={() => beginAnchorNavigation("#contact")} className="project-card-link">Discuss this project<ArrowUpRight className="h-4 w-4" /></a>
-                </motion.article>
+                </article>
                 <motion.div variants={stagger} className="project-grid">
-                  {otherProjects.map((project, index) => (
-                    <motion.article key={project.title} variants={fadeUp} initial={false} animate="show" className={`project-card group ${projectRowAccents[index % projectRowAccents.length]}`}>
+                  {remainingProjects.map((project, index) => (
+                    <article key={project.id} id={`project-${project.id}`} hidden={index > 1 && !showMoreProjects} className={`project-card group ${projectRowAccents[index % projectRowAccents.length]}`}>
                       {index < 2 && <ProjectVisual variant={index === 0 ? "claims" : "fax"} />}
                       <div className="space-y-2">
                         <h3 className="text-2xl font-semibold tracking-tight text-white">{project.title}</h3>
@@ -509,12 +549,13 @@ export function PortfolioPage() {
                           <div><p className="project-flow-label">Problem</p><p className="project-flow-value">{project.problem}</p></div>
                           <div><p className="project-flow-label">What I built</p><p className="project-flow-value">{project.solution}</p></div>
                         </div>
+                        <ProjectShots images={project.images} />
                       </details>
                       <div className="flex flex-wrap gap-2">{project.stack.map((item) => <span key={item} className="stack-chip stack-chip-sm">{item}</span>)}</div>
                       <a href={project.href ?? "#contact"} onClick={project.href ? undefined : () => beginAnchorNavigation("#contact")} target={project.href ? "_blank" : undefined} rel={project.href ? "noreferrer" : undefined} className="project-card-link" aria-label={`${project.href ? "View live project" : "Discuss project"}: ${project.title}`}>
                         <span>{project.href ? "View live project" : "Discuss this project"}</span><ArrowUpRight className="h-4 w-4" />
                       </a>
-                    </motion.article>
+                    </article>
                   ))}
                 </motion.div>
                 <button type="button" className="hero-secondary-button" aria-expanded={showMoreProjects} onClick={() => setShowMoreProjects(!showMoreProjects)}>{showMoreProjects ? "Show fewer projects" : "More projects"}</button>
@@ -526,13 +567,21 @@ export function PortfolioPage() {
                 <motion.h2 variants={fadeUp} className="section-title text-white">Experience</motion.h2>
                 <ExperienceList items={experienceItems.slice(0, 2)} activeId={activeExperienceId} />
                 <details className="project-details"><summary>Earlier internships</summary><ExperienceList items={experienceItems.slice(2)} activeId={activeExperienceId} /></details>
+                <div id="education" className="education-card">
+                  <h3>Education</h3>
+                  <ul>
+                    {education.map((item) => (
+                      <li key={item.title}><strong>{item.title}</strong><span>{item.place}</span><span className="education-result">{item.period} · {item.result}</span></li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </motion.section>
 
             <motion.section id="skills" variants={stagger} initial="hidden" whileInView="show" viewport={viewport} className="narrative-shell anchor-section">
               <div className="narrative-section space-y-5 p-6 sm:p-8">
                 <motion.h2 variants={fadeUp} className="section-title text-white">Skills</motion.h2>
-                <motion.div variants={fadeUp}><SkillsGalaxy /></motion.div>
+                <motion.div variants={fadeUp}><SkillsGalaxy focus={guideOpen ? focusSkill : null} onPick={askAboutSkill} /></motion.div>
               </div>
             </motion.section>
 
@@ -552,7 +601,7 @@ export function PortfolioPage() {
                             ) : <Award className="certification-placeholder" aria-hidden="true" />}
                             <div className="certification-details">
                               <h4>{credential.title}</h4>
-                              <p>{credential.type} · {credential.date}</p>
+                              <p>{credential.issuer} · {credential.date}</p>
                               <a href={credential.href} target="_blank" rel="noreferrer" className="project-card-link" aria-label={`View credential: ${credential.title}`}>
                                 View badge<ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                               </a>
@@ -581,7 +630,7 @@ export function PortfolioPage() {
                   <p>{profile.availability}</p>
                 </div>
                 <div className="contact-layout">
-                  <div className="contact-feature">
+                  <div id="contact-email" className="contact-feature">
                     <span className="contact-feature-label"><Mail className="h-5 w-5" aria-hidden="true" /> Email</span>
                     <a href={`mailto:${profile.email}`} className="contact-primary-link">
                       <span>{profile.email}</span><ArrowUpRight className="h-6 w-6" aria-hidden="true" />
@@ -589,9 +638,9 @@ export function PortfolioPage() {
                     <CopyEmailButton email={profile.email} />
                   </div>
                   <div className="contact-links">
-                    <a href={`tel:${profile.phone.replace(/\s/g, "")}`} className="contact-row"><span className="contact-link-icon"><Phone className="h-5 w-5" aria-hidden="true" /></span><span className="contact-link-copy"><small>Phone</small><strong>{profile.phone}</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
-                    <a href={profile.linkedin} target="_blank" rel="noreferrer" className="contact-row"><span className="contact-link-icon"><LinkedinIcon className="h-5 w-5" /></span><span className="contact-link-copy"><strong>LinkedIn</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
-                    <a href={profile.github} target="_blank" rel="noreferrer" className="contact-row"><span className="contact-link-icon"><GitHubIcon className="h-5 w-5" /></span><span className="contact-link-copy"><strong>GitHub</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
+                    <a id="contact-phone" href={`tel:${profile.phone.replace(/\s/g, "")}`} className="contact-row"><span className="contact-link-icon"><Phone className="h-5 w-5" aria-hidden="true" /></span><span className="contact-link-copy"><small>Phone</small><strong>{profile.phone}</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
+                    <a id="contact-linkedin" href={profile.linkedin} target="_blank" rel="noreferrer" className="contact-row"><span className="contact-link-icon"><LinkedinIcon className="h-5 w-5" /></span><span className="contact-link-copy"><strong>LinkedIn</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
+                    <a id="contact-github" href={profile.github} target="_blank" rel="noreferrer" className="contact-row"><span className="contact-link-icon"><GitHubIcon className="h-5 w-5" /></span><span className="contact-link-copy"><strong>GitHub</strong></span><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
                   </div>
                 </div>
               </div>
@@ -599,6 +648,7 @@ export function PortfolioPage() {
           </main>
           <BackToTop focusTargetId="main-content" />
         </div>
+        <Nebo guide={guide} />
       </div>
     </MotionConfig>
   );

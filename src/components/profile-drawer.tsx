@@ -80,15 +80,11 @@ export function ProfileDrawer({
                 <div className="identity-avatar-shell">
                   <div className="identity-avatar-glow" />
                   <div className="identity-avatar-wrap">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`${BASE}${profile.portrait}`}
-                      alt={profile.name}
-                      width={320}
-                      height={320}
-                      decoding="async"
-                      className="identity-avatar"
-                    />
+                    {/* CSS shows the one that matches the theme, and hides the other from everyone. */}
+                    {[["day", profile.portrait], ["night", profile.portraitNight]].map(([time, source]) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={time} src={`${BASE}${source}`} alt={profile.name} width={320} height={320} decoding="async" className={`identity-avatar identity-avatar-${time}`} />
+                    ))}
                   </div>
                 </div>
                 <div className="identity-name-block">

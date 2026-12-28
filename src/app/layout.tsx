@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./depth.css";
+import "./nebo.css";
+import "./header.css";
+import "./light.css";
 
 const inter = localFont({
   src: "./fonts/inter-latin.woff2",
@@ -62,6 +66,9 @@ export const metadata: Metadata = {
   },
 };
 
+// Dark is the default. A saved choice of light is applied before the first paint.
+const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}`;
+
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Person",
@@ -94,6 +101,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* JSON-LD structured data — data is static/controlled so dangerouslySetInnerHTML is safe here */}
         <script
           type="application/ld+json"

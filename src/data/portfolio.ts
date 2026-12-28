@@ -1,4 +1,8 @@
+export type ProjectId =
+  | "talentmatch" | "claims" | "fax" | "mediassist" | "yojna" | "diabetes" | "doctordoor" | "workhub";
+
 export type ProjectEntry = {
+  id: ProjectId;
   title: string;
   subtitle: string;
   period: string;
@@ -6,8 +10,12 @@ export type ProjectEntry = {
   problem: string;
   solution: string;
   impact: string;
+  /** Only when the project reports an accuracy figure. Other results are not accuracy. */
+  accuracy?: string;
   stack: string[];
   href?: string;
+  /** Shown inside "Explore project". */
+  images?: Array<{ src: string; alt: string; caption: string; width: number; height: number }>;
 };
 
 export const profile = {
@@ -15,6 +23,8 @@ export const profile = {
   title: "AI Engineer",
   location: "Nagpur, India",
   portrait: "/Aman_Photo.webp",
+  /** The same picture with a dark wall, for dark mode. */
+  portraitNight: "/Aman_Photo_night.webp",
   email: "amanrakhade14@gmail.com",
   phone: "+91 9637799513",
   linkedin: "https://www.linkedin.com/in/aman-rakhade-0a9488319",
@@ -35,6 +45,7 @@ export const navigation = [
 
 export const experiences = [
   {
+    id: "masycoda",
     company: "MaSyCoDa Solutions Pvt. Ltd.",
     role: "AI Engineer",
     period: "Nov 2025 - Present",
@@ -45,6 +56,7 @@ export const experiences = [
     ],
   },
   {
+    id: "webbeta",
     company: "Web Beta Pvt. Ltd.",
     role: "Web Developer Intern",
     period: "Jul 2024 - Dec 2024",
@@ -55,6 +67,7 @@ export const experiences = [
     ],
   },
   {
+    id: "codemate",
     company: "Codemate IT Services (OPC) Pvt. Ltd.",
     role: "MERN Stack Developer Intern",
     period: "Jan 2024 - Apr 2024",
@@ -64,6 +77,7 @@ export const experiences = [
     ],
   },
   {
+    id: "ankhub",
     company: "ANKHUB Technology Services",
     role: "Frontend Developer Intern",
     period: "Sep 2023 - Oct 2023",
@@ -76,6 +90,7 @@ export const experiences = [
 
 export const projects: ProjectEntry[] = [
   {
+    id: "talentmatch",
     title: "TalentMatchAI",
     subtitle: "AI resume screening platform",
     period: "Jan 2026 - Feb 2026",
@@ -87,9 +102,14 @@ export const projects: ProjectEntry[] = [
       "Extracted resume text, matched skills and experience to job requirements, and showed reviewers a 100-point score with a clear breakdown.",
     impact: "Reduced manual screening effort by ~80%, with an explainable 100-point score for every candidate.",
     stack: ["Python", "FastAPI", "React", "Azure OpenAI", "Document Intelligence", "Azure Web App"],
+    images: [
+      { src: "/talentmatch-ranking.webp", alt: "TalentMatchAI screen with candidates ranked by score", caption: "Candidates ranked against a job description. App screen with made-up candidates.", width: 1480, height: 801 },
+      { src: "/talentmatch-why.webp", alt: "TalentMatchAI screen explaining the score of one candidate", caption: "The reasons behind one score. App screen with made-up data.", width: 760, height: 716 },
+    ],
     // The previous public demo returns HTTP 403; direct visitors to Contact.
   },
   {
+    id: "claims",
     title: "Cognitive Claims Intelligence",
     subtitle: "AI analysis for claims, policies, and financial documents",
     period: "Jan 2026 - May 2026",
@@ -99,10 +119,16 @@ export const projects: ProjectEntry[] = [
       "Fragmented claims, policy, and financial records required extensive manual investigation and made decisions difficult to explain.",
     solution:
       "Combined claim, policy, and financial records into a searchable workspace so teams could check eligibility, understand decisions, and prepare payment summaries.",
-    impact: "99.8% field-extraction accuracy, with standardized outputs for reporting and reconciliation.",
+    impact: "Reported 99.8% accuracy, with standardized outputs for reporting and reconciliation.",
+    accuracy: "The project reported 99.8% accuracy.",
     stack: ["SharePoint", "Azure Document Intelligence", "Synapse", "Data Lake", "Microsoft Fabric", "Azure AI Search", "Azure OpenAI"],
+    images: [
+      { src: "/claims-extract.webp", alt: "Claim form fields linked to a claim record, a policy record and a finance record", caption: "Key fields are read and linked into one case. Illustration with sample data.", width: 1200, height: 750 },
+      { src: "/claims-workspace.webp", alt: "Search workspace explaining why a claim was partly approved, with sources and a payment summary", caption: "A question answered with its sources and payment summary. Illustration with sample data.", width: 1200, height: 750 },
+    ],
   },
   {
+    id: "fax",
     title: "AI Fax Processing Integration",
     subtitle: "Clinical fax intake and NextGen workflow integration",
     period: "Feb 2026 - Dec 2026",
@@ -113,9 +139,15 @@ export const projects: ProjectEntry[] = [
     solution:
       "Classified incoming faxes, extracted patient details, matched existing records, and created NextGen tasks. Incomplete or unclear documents were sent to staff for review.",
     impact: "Solution accuracy improved from 90.3% to 93.4%, with unclear documents routed to staff review.",
+    accuracy: "Solution accuracy improved from 90.3% to 93.4%.",
     stack: ["Azure AI Content Understanding", "Logic Apps", "Azure Functions", "OneLake", "SQL Server", "NextGen EMR"],
+    images: [
+      { src: "/fax-read.webp", alt: "Faxed referral letter with its document type, patient details and department picked out", caption: "A fax is classified, read and matched to a patient. Illustration with sample data.", width: 1200, height: 750 },
+      { src: "/fax-route.webp", alt: "Clear faxes becoming tasks while unclear faxes go to staff for review", caption: "Clear faxes become tasks; unclear ones go to staff. Illustration with sample data.", width: 1200, height: 750 },
+    ],
   },
   {
+    id: "mediassist",
     title: "MediAssist: Intelligent Hospital Receptionist",
     subtitle: "Multilingual patient support through voice and chat",
     period: "2026",
@@ -129,6 +161,7 @@ export const projects: ProjectEntry[] = [
     stack: ["ElevenLabs", "RAG", "Azure Functions", "Azure Table Storage", "Microsoft Graph", "Microsoft 365 Calendar"],
   },
   {
+    id: "yojna",
     title: "Yojna Chat",
     subtitle: "Multilingual government schemes assistant",
     period: "Feb 2025 - May 2025",
@@ -142,6 +175,7 @@ export const projects: ProjectEntry[] = [
     stack: ["Python", "OpenAI GPT API", "QDrant", "Whisper", "TTS", "Crawl4AI"],
   },
   {
+    id: "diabetes",
     title: "Diabetes Prediction System",
     subtitle: "Learning project: ML web application",
     period: "Oct 2025",
@@ -156,6 +190,7 @@ export const projects: ProjectEntry[] = [
     // Public demo timed out during review; use the contact action until reliable.
   },
   {
+    id: "doctordoor",
     title: "DoctorDoor",
     subtitle: "Clinic management system",
     period: "Aug 2025",
@@ -169,6 +204,7 @@ export const projects: ProjectEntry[] = [
     stack: ["Java", "Spring Boot", "Hibernate", "MySQL", "JavaScript"],
   },
   {
+    id: "workhub",
     title: "WorkHub Manager",
     subtitle: "Collaborative task dashboard",
     period: "Nov 2024 - Dec 2024",
@@ -183,18 +219,121 @@ export const projects: ProjectEntry[] = [
   },
 ];
 
+export const education = [
+  {
+    title: "B.Tech in Artificial Intelligence",
+    place: "G H Raisoni College of Engineering and Management, Nagpur",
+    period: "2025",
+    result: "CGPA 7.9/10",
+  },
+  { title: "Higher Secondary (HSC)", place: "Shri Vidyavati Deodia High School & College, Nagpur", period: "2021", result: "85.67%" },
+  { title: "Secondary School (SSC)", place: "Bhonsala Military School, Nagpur", period: "2019", result: "82.20%" },
+];
+
+// Where a skill was used. Only list a project or job if its own text names the skill.
+export type Evidence =
+  | { kind: "project"; id: ProjectId }
+  | { kind: "job"; id: string }
+  | { kind: "badge"; provider: string }
+  | { kind: "site" };
+export type Skill = { name: string; logo?: string; aliases?: string[]; evidence: Evidence[] };
+export type SkillGroup = { title: string; note?: string; skills: Skill[] };
+
+const p = (...ids: ProjectId[]): Evidence[] => ids.map((id) => ({ kind: "project", id }));
+const j = (...ids: string[]): Evidence[] => ids.map((id) => ({ kind: "job", id }));
+const badge = (provider: string): Evidence[] => [{ kind: "badge", provider }];
+const site: Evidence[] = [{ kind: "site" }];
+
+export const skillGroups: SkillGroup[] = [
+  {
+    title: "AI and language",
+    skills: [
+      { name: "LLMs", aliases: ["llm", "large language model", "large language models", "gpt", "openai", "genai", "gen ai", "generative ai"], evidence: p("talentmatch", "claims", "yojna") },
+      { name: "RAG", aliases: ["retrieval augmented generation", "retrieval"], evidence: [...p("mediassist", "yojna"), ...badge("Microsoft")] },
+      { name: "Semantic Search", aliases: ["semantic matching", "semantic retrieval", "vector search", "embeddings"], evidence: p("talentmatch", "claims") },
+      { name: "OCR", aliases: ["optical character recognition", "text extraction", "document extraction"], evidence: p("talentmatch", "claims", "fax") },
+      { name: "Workflow Automation", aliases: ["automation", "automated workflows"], evidence: [...p("fax"), ...j("masycoda")] },
+      { name: "Agentic AI", aliases: ["ai agent", "ai agents", "agents", "agentic"], evidence: j("masycoda") },
+      { name: "Prompt Engineering", aliases: ["prompting", "prompts"], evidence: [] },
+      { name: "NLP", aliases: ["natural language processing"], evidence: [] },
+      { name: "Machine Learning", aliases: ["ml", "random forest", "classifier"], evidence: p("diabetes") },
+      { name: "Qdrant", aliases: ["vector database", "vector db"], evidence: p("yojna") },
+      { name: "Crawl4AI", aliases: ["web scraping", "scraping", "crawling"], evidence: p("yojna") },
+      { name: "ElevenLabs", aliases: ["eleven labs"], evidence: p("mediassist") },
+      { name: "Whisper", aliases: ["speech recognition", "speech to text"], evidence: p("yojna") },
+    ],
+  },
+  {
+    title: "Azure and Microsoft",
+    note: "Used in work projects",
+    skills: [
+      { name: "Azure OpenAI", logo: "/skills/cloud/azure-openai.svg", evidence: p("talentmatch", "claims") },
+      { name: "Document Intelligence", aliases: ["azure document intelligence", "form recognizer"], logo: "/skills/cloud/document-intelligence.svg", evidence: p("talentmatch", "claims") },
+      { name: "Content Understanding", aliases: ["azure ai content understanding"], evidence: p("fax") },
+      { name: "Azure AI Search", aliases: ["ai search", "cognitive search"], logo: "/skills/cloud/azure-ai-search.svg", evidence: p("claims") },
+      { name: "Azure Functions", logo: "/skills/cloud/azure-functions.svg", evidence: p("fax", "mediassist") },
+      { name: "Logic Apps", aliases: ["logic app"], logo: "/skills/cloud/logic-apps.svg", evidence: p("fax") },
+      { name: "Microsoft Fabric", aliases: ["fabric", "onelake", "data lake"], evidence: p("claims", "fax") },
+      { name: "Azure Synapse Analytics", aliases: ["synapse"], logo: "/skills/cloud/azure-synapse-analytics.png", evidence: p("claims") },
+      { name: "Azure App Service", aliases: ["azure web app", "app service"], logo: "/skills/cloud/azure-app-service.png", evidence: p("talentmatch") },
+      { name: "Microsoft Graph", aliases: ["graph api"], evidence: p("mediassist") },
+    ],
+  },
+  {
+    title: "Backend, data and infrastructure",
+    skills: [
+      { name: "Python", logo: "/skills/python.svg", evidence: [...p("talentmatch", "yojna", "diabetes"), ...j("masycoda")] },
+      { name: "FastAPI", aliases: ["fast api"], logo: "/skills/fastapi.svg", evidence: p("talentmatch") },
+      { name: "Flask", evidence: p("diabetes") },
+      { name: "REST APIs", aliases: ["rest api", "apis", "api development"], evidence: j("masycoda", "webbeta", "codemate") },
+      { name: "Node.js", aliases: ["nodejs", "node js", "node"], logo: "/skills/nodejs.svg", evidence: [...p("workhub"), ...j("codemate")] },
+      { name: "Express.js", aliases: ["express", "expressjs"], logo: "/skills/express.svg", evidence: [...p("workhub"), ...j("codemate")] },
+      { name: "Java", logo: "/skills/java.svg", evidence: p("doctordoor") },
+      { name: "Spring Boot", aliases: ["springboot", "spring", "hibernate"], logo: "/skills/springboot.svg", evidence: p("doctordoor") },
+      { name: "PHP", evidence: j("webbeta") },
+      { name: "SQL Server", aliases: ["sql", "mssql"], evidence: p("fax") },
+      { name: "MySQL", logo: "/skills/mysql.svg", evidence: p("diabetes", "doctordoor") },
+      { name: "MongoDB", aliases: ["mongo"], logo: "/skills/mongodb.svg", evidence: [...p("workhub"), ...j("codemate")] },
+      { name: "Terraform", aliases: ["infrastructure as code", "iac"], logo: "/skills/terraform.svg", evidence: [] },
+    ],
+  },
+  {
+    title: "Frontend",
+    skills: [
+      { name: "React", aliases: ["reactjs", "react js", "mern", "mern stack"], logo: "/skills/react.svg", evidence: [...p("talentmatch", "workhub"), ...j("codemate")] },
+      { name: "Next.js", aliases: ["nextjs", "next js"], logo: "/skills/nextdotjs.svg", evidence: site },
+      { name: "TypeScript", aliases: ["ts"], logo: "/skills/typescript.svg", evidence: site },
+      { name: "JavaScript", aliases: ["js"], logo: "/skills/javascript.svg", evidence: [...p("diabetes", "doctordoor"), ...j("webbeta", "ankhub")] },
+      { name: "HTML and CSS", aliases: ["html", "css", "html5", "css3", "bootstrap"], evidence: [...p("diabetes"), ...j("webbeta", "ankhub")] },
+    ],
+  },
+  {
+    title: "Cloud training",
+    note: "From courses and badges, not work projects",
+    skills: [
+      { name: "Microsoft Foundry", aliases: ["foundry", "ai foundry", "azure ai foundry"], logo: "/skills/cloud/microsoft-foundry.svg", evidence: badge("Microsoft") },
+      { name: "Amazon Bedrock", aliases: ["bedrock", "aws", "amazon web services"], logo: "/skills/cloud/amazon-bedrock.svg", evidence: badge("AWS") },
+      { name: "SageMaker AI", aliases: ["sagemaker"], logo: "/skills/cloud/sagemaker-ai.svg", evidence: badge("AWS") },
+      { name: "Amazon Q", logo: "/skills/cloud/amazon-q.svg", evidence: badge("AWS") },
+      { name: "Gemini Code Assist", aliases: ["gemini", "google cloud", "gcp"], logo: "/skills/cloud/gemini-api.svg", evidence: badge("Google Cloud") },
+      { name: "Cloud Functions", logo: "/skills/googlecloud.svg", evidence: badge("Google Cloud") },
+      { name: "API Gateway", evidence: badge("Google Cloud") },
+    ],
+  },
+];
+
 // Icons without a brand logo; the skills galaxy maps each key to a lucide icon.
 export type SkillIconKey =
   | "scan" | "brain" | "prompt" | "languages" | "layers" | "search" | "vector" | "globe"
   | "bot" | "workflow" | "voice" | "mic" | "database" | "server" | "app" | "sparkles";
-export type Skill = { name: string; logo?: string; icon?: SkillIconKey; mark?: string; description?: string };
-export type SkillRing = { name: string; logo?: string; icon?: SkillIconKey; skills: Skill[] };
+export type OrbitSkill = { name: string; logo?: string; icon?: SkillIconKey; mark?: string; description?: string };
+export type SkillRing = { name: string; logo?: string; icon?: SkillIconKey; skills: OrbitSkill[] };
 export type SkillOrbitTone = "ai" | "cloud" | "sky";
 export type SkillOrbit = {
   title: string;
   label: string;
   tone: SkillOrbitTone;
-  core?: Skill;
+  core?: OrbitSkill;
   rings: SkillRing[];
 };
 
@@ -246,7 +385,7 @@ export const skillOrbits: SkillOrbit[] = [
         { name: "SageMaker AI", logo: "/skills/cloud/sagemaker-ai.svg" },
         { name: "Amazon Q", logo: "/skills/cloud/amazon-q.svg" },
       ] },
-      { name: "Azure (production)", logo: "/skills/microsoftazure.svg", skills: [
+      { name: "Azure", logo: "/skills/microsoftazure.svg", skills: [
         { name: "Content Understanding", icon: "scan" },
         { name: "Microsoft Foundry", logo: "/skills/cloud/microsoft-foundry.svg" },
         { name: "Azure OpenAI", logo: "/skills/cloud/azure-openai.svg" },

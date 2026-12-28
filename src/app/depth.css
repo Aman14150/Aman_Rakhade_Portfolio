@@ -1,0 +1,98 @@
+/* The 3D look: pictures made of layers, a galaxy with a front and a back, and solid timeline nodes.
+   Pictures turn with the pointer (use-depth.ts). Text stays flat so it is always easy to read. */
+
+/* The background is as tall as the page; at window height it repeated with a visible seam. */
+html { height: auto; }
+
+/* Stars. They sit behind the page and never repaint. */
+.portfolio-scene::before { position: fixed; inset: 0; z-index: -1; pointer-events: none; content: "";
+  background-image: radial-gradient(circle, rgb(255 255 255 / .75) 1px, transparent 1.7px), radial-gradient(circle, rgb(142 226 244 / .6) 1.3px, transparent 2.1px), radial-gradient(circle, rgb(255 255 255 / .4) .7px, transparent 1.3px), radial-gradient(circle, rgb(245 220 150 / .55) 1px, transparent 1.8px);
+  background-size: 23rem 19rem, 37rem 29rem, 9rem 11rem, 31rem 41rem; background-position: 3rem 2rem, 14rem 9rem, 1rem 4rem, 22rem 17rem; }
+.portfolio-scene { z-index: 0; }
+
+.hero-illustration, .project-visual, .identity-avatar-shell { --turn-x: 0deg; --turn-y: 0deg; }
+
+/* Hero: a stage seen from an angle, with its panels standing in front of it. */
+.hero-art { perspective: 1100px; }
+.hero-illustration { overflow: visible; transform: rotateX(calc(9deg + var(--turn-x))) rotateY(calc(-14deg + var(--turn-y))) rotateZ(1deg); transform-style: preserve-3d; transition: transform 260ms ease-out; box-shadow: -26px 40px 60px rgb(0 0 0 / .45), 0 0 60px rgb(255 107 53 / .1), inset 0 1px 0 rgb(255 255 255 / .12); }
+.hero-illustration-canvas { transform-style: preserve-3d; }
+.hero-illustration-source { transform: translateZ(46px); box-shadow: -16px 26px 34px rgb(0 0 0 / .42), inset 0 1px 0 rgb(255 255 255 / .12); }
+.hero-illustration-result { transform: translateZ(84px); box-shadow: -22px 34px 44px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .14); }
+.hero-illustration-route { transform: translateZ(66px); }
+.hero-illustration-top, .hero-illustration-footer { transform: translateZ(16px); }
+.hero-illustration-route span { animation: hero-route 1.5s ease-in-out infinite; }
+.hero-illustration-route span:nth-child(2) { animation-delay: .18s; } .hero-illustration-route span:nth-child(3) { animation-delay: .36s; }
+@keyframes hero-route { 50% { transform: translateY(-7px) scale(1.35); } }
+
+/* Project pictures: a recessed tray with raised screens. */
+.project-card { perspective: 1200px; }
+.project-visual { overflow: visible; transform: rotateX(calc(4deg + var(--turn-x) * .7)) rotateY(calc(var(--turn-y) * .7)); transform-style: preserve-3d; transition: transform 260ms ease-out; box-shadow: inset 0 14px 30px rgb(0 0 0 / .38), inset 0 -1px 0 rgb(255 255 255 / .12), 0 18px 30px rgb(0 0 0 / .28); }
+.project-visual-stage, .visual-talent-inputs, .visual-talent-shortlist { transform-style: preserve-3d; }
+.visual-talent-inputs, .visual-records, .visual-fax-sheet { transform: translateZ(30px); }
+.visual-talent-shortlist, .visual-summary-panel, .visual-review-panel { transform: translateZ(58px); box-shadow: 0 22px 34px rgb(0 0 0 / .42), inset 0 1px 0 rgb(255 255 255 / .1); }
+.visual-search-node { transform: translateZ(74px); box-shadow: 0 14px 22px rgb(0 0 0 / .45); }
+.project-card-featured { backdrop-filter: none; }
+.project-card:hover, .project-card:focus-within { box-shadow: 0 30px 60px rgb(0 0 0 / .42); }
+
+/* Images inside "Explore project". */
+.project-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem; margin-top: .9rem; perspective: 1200px; }
+.project-shots a { display: block; border-radius: .8rem; transition: transform 320ms cubic-bezier(.16, 1, .3, 1), box-shadow 320ms ease; box-shadow: 0 18px 34px rgb(0 0 0 / .38); }
+.project-shots figure:nth-child(odd) a { transform: rotateY(6deg) rotateX(2deg); }
+.project-shots figure:nth-child(even) a { transform: rotateY(-6deg) rotateX(2deg); }
+.project-shots a:is(:hover, :focus-visible) { transform: translateY(-6px) scale(1.02); box-shadow: 0 28px 46px rgb(0 0 0 / .5); }
+.project-shots img { display: block; width: 100%; height: auto; border: 1px solid rgb(255 255 255 / .16); border-radius: .8rem; }
+.project-shots figcaption { margin-top: .9rem; color: #adb9cb; font-size: .82rem; line-height: 1.5; }
+
+/* Timeline: a rail set into the page with solid nodes on it. */
+.experience-list::before { width: 5px; margin-left: -2px; border-radius: 5px; background: #070b13; box-shadow: inset 1px 1px 2px rgb(0 0 0 / .8), 1px 1px 0 rgb(255 255 255 / .08); }
+.experience-marker { border-color: rgb(255 190 160 / .5); background: radial-gradient(circle at 34% 28%, #6b7993, #2b364c 48%, #141b2a); box-shadow: inset 0 2px 2px rgb(255 255 255 / .28), inset 0 -4px 7px rgb(0 0 0 / .5), 0 8px 12px rgb(0 0 0 / .5); }
+.experience-entry-active .experience-marker { background: radial-gradient(circle at 34% 28%, #ffc1a3, #ff6b35 46%, #9a3109); color: #fff; box-shadow: inset 0 2px 3px rgb(255 255 255 / .5), inset 0 -5px 8px rgb(90 20 0 / .55), 0 8px 14px rgb(0 0 0 / .5), 0 0 26px rgb(255 107 53 / .4); }
+.experience-card, .certification-card, .contact-feature, .contact-row, .education-card { box-shadow: 0 16px 30px rgb(0 0 0 / .26), inset 0 1px 0 rgb(255 255 255 / .1); }
+.certification-image { filter: drop-shadow(0 12px 10px rgb(0 0 0 / .5)); transition: transform 380ms cubic-bezier(.16, 1, .3, 1); }
+.certification-credentials { perspective: 600px; }
+.certification-card:hover .certification-image { transform: rotateY(24deg) scale(1.08); }
+.identity-avatar-shell { perspective: 700px; }
+.identity-avatar-wrap { transform: rotateX(var(--turn-x)) rotateY(var(--turn-y)); transition: transform 260ms ease-out; }
+
+.education-card { padding: clamp(1.1rem, 2vw, 1.65rem); border: 1px solid rgb(255 255 255 / .13); border-radius: 1.1rem; background: linear-gradient(135deg, rgb(32 39 55 / .82), rgb(14 20 31 / .92)); }
+.education-card h3 { color: #fff; font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em; }
+.education-card ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.25rem; margin-top: 1rem; list-style: none; }
+.education-card li { display: grid; align-content: start; gap: .3rem; color: #bdcad9; font-size: .88rem; line-height: 1.5; }
+.education-card strong { color: #f1f5fa; font-size: .95rem; font-weight: 650; }
+.education-result { color: #ffc0a4; }
+
+/* ---------- The skills galaxy in 3D. use-galaxy.ts sets every position; this gives it substance. ---------- */
+.skills-galaxy-satellite, .skills-cloud-satellite, .skills-cloud-core { cursor: pointer; }
+.galaxy-3d { --squash: .3; height: 24rem; width: min(62rem, 100%); cursor: grab; touch-action: pan-y; user-select: none; }
+.galaxy-3d:active { cursor: grabbing; }
+.galaxy-3d :is(.skills-stack-orbit, .skills-cloud-orbit) { --orbit-x: calc(var(--outer) * .36); --orbit-y: calc(var(--orbit-x) * var(--squash)); }
+.galaxy-3d :is(.skills-stack-orbit-1, .skills-cloud-orbit-1) { --orbit-x: calc(var(--outer) * .67); }
+.galaxy-3d :is(.skills-stack-orbit-2, .skills-cloud-orbit-2) { --orbit-x: var(--outer); }
+.galaxy-3d :is(.skills-stack-orbit, .skills-cloud-orbit):is(:has(button:hover), :has(button:focus)) { z-index: auto; }
+.galaxy-3d :is(.skills-galaxy-rotator, .skills-cloud-services) { z-index: auto; }
+/* The near half of each orbit is brighter and thicker than the far half. */
+.galaxy-3d .skills-stack-orbit::before, .galaxy-3d .skills-cloud-ring { border-color: rgb(var(--ring-color) / .26); }
+.galaxy-3d .skills-stack-orbit::after, .galaxy-3d .skills-cloud-ring::after { border: 3px solid rgb(var(--ring-color) / .75); mask-image: linear-gradient(transparent 42%, #000 85%); }
+.galaxy-3d :is(.skills-galaxy-satellite, .skills-cloud-satellite) { top: 50%; left: 50%; width: 3.1rem; height: 3.1rem; offset-path: none; animation: none; will-change: transform; }
+.galaxy-3d :is(.skills-galaxy-satellite, .skills-cloud-satellite) .skills-galaxy-logo { width: 3rem; height: 3rem; border-color: rgb(var(--ring-color) / .85); background: radial-gradient(circle at 34% 26%, #55688a, #243149 46%, #0d1422); box-shadow: inset 0 2px 3px rgb(255 255 255 / .3), inset 0 -5px 9px rgb(0 0 0 / .55), 0 10px 14px rgb(0 0 0 / .45), 0 0 20px rgb(var(--ring-color) / .3); filter: brightness(var(--shade, 1)); }
+.galaxy-3d [data-chosen] .skills-galaxy-logo { border-color: #ff6b35; box-shadow: inset 0 2px 3px rgb(255 255 255 / .4), 0 14px 20px rgb(0 0 0 / .5), 0 0 0 5px rgb(255 107 53 / .25), 0 0 40px rgb(255 107 53 / .6); }
+.galaxy-3d [data-chosen] .skills-galaxy-satellite-name { opacity: 1; transform: translate(-50%, 0); }
+/* The core is a lit planet. */
+.galaxy-3d .skills-stack-core, .galaxy-3d .skills-cloud-core { z-index: 50; width: 6rem; height: 6rem; background: radial-gradient(circle at 32% 26%, #ffd9c4 0, #ff8d5e 20%, #e14f1b 46%, #6d1f05 76%, #2b0c03); box-shadow: inset -10px -14px 26px rgb(20 4 0 / .75), inset 5px 6px 12px rgb(255 255 255 / .3), 0 0 60px rgb(255 107 53 / .42), 0 22px 30px rgb(0 0 0 / .45); color: #fff; }
+.galaxy-3d :is(.skills-stack-core, .skills-cloud-core) svg { width: 2.1rem; height: 2.1rem; filter: drop-shadow(0 2px 3px rgb(80 15 0 / .7)); }
+.galaxy-3d .skills-cloud-core .skills-galaxy-logo img { width: 2.5rem; height: 2.5rem; filter: brightness(0) invert(1) drop-shadow(0 2px 3px rgb(80 15 0 / .7)); }
+.skills-galaxy-toolbar { align-items: center; justify-content: space-between; gap: 1rem; }
+.skills-galaxy-hint { color: #aab8ca; font-size: .82rem; }
+
+@media (max-width: 639px) {
+  .hero-illustration { transform: none; } .hero-illustration > *, .hero-illustration-canvas > * { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-shots a:is(:hover, :focus-visible), .project-shots figure a, .certification-card:hover .certification-image { transform: none; }
+}
+
+/* Parts of a section arrive one by one (use-reveal.ts). `translate` and `scale` leave each part's own transform alone. */
+[data-reveal="wait"] { opacity: 0; }
+[data-reveal="in"] { animation: part-in 620ms cubic-bezier(.16, 1, .3, 1) calc(var(--order, 0) * 75ms) backwards; }
+@keyframes part-in { from { opacity: 0; translate: 0 30px; scale: .975; } }
+@media print { [data-reveal="wait"] { opacity: 1; } }

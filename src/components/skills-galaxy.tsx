@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useRef, useState } from "react";
 import {
   AppWindow,
   AudioLines,
@@ -24,7 +24,8 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { skillOrbits, type Skill, type SkillIconKey, type SkillOrbitTone, type SkillRing } from "@/data/portfolio";
+import { useGalaxy } from "@/components/use-galaxy";
+import { skillOrbits, type OrbitSkill, type SkillIconKey, type SkillOrbitTone, type SkillRing } from "@/data/portfolio";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -61,7 +62,7 @@ function RingMark({ ring }: { ring: Omit<SkillRing, "skills"> }) {
   );
 }
 
-function SkillIcon({ skill }: { skill: Skill }) {
+function SkillIcon({ skill }: { skill: OrbitSkill }) {
   const Icon = skill.icon ? skillIcons[skill.icon] : null;
   return (
     <span className="skills-galaxy-logo" aria-hidden="true">
@@ -73,42 +74,46 @@ function SkillIcon({ skill }: { skill: Skill }) {
   );
 }
 
-type SatelliteProps = { skill: Skill; index: number; count: number; ringIndex: number };
+type SatelliteProps = { skill: OrbitSkill; index: number; count: number; ringIndex: number; cloud: boolean; onPick: (name: string) => void };
 
-function orbitDelay(index: number, count: number, ringIndex: number): CSSProperties {
-  const duration = [58, 72, 86][ringIndex];
-  return { "--orbit-delay": `${-index * duration / count}s` } as CSSProperties;
-}
-
-function SkillSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
+/** One skill. use-galaxy.ts moves it around its orbit; without that it falls back to the plain list layout. */
+function Satellite({ skill, index, count, ringIndex, cloud, onPick }: SatelliteProps) {
   return (
-    <div className="skills-galaxy-satellite" style={orbitDelay(index, count, ringIndex)} tabIndex={0} aria-label={skill.name}>
-      <div className="skills-galaxy-satellite-face">
-        <SkillIcon skill={skill} />
-        <span className="skills-galaxy-satellite-name">{skill.name}</span>
-      </div>
-    </div>
-  );
-}
-
-function CloudSatellite({ skill, index, count, ringIndex }: SatelliteProps) {
-  return (
-    <div className="skills-cloud-satellite" style={orbitDelay(index, count, ringIndex)} tabIndex={0} aria-label={skill.name}>
+    <button
+      type="button"
+      className={cloud ? "skills-cloud-satellite" : "skills-galaxy-satellite"}
+      data-skill={skill.name}
+      data-ring={ringIndex}
+      data-start={index / count}
+      aria-label={`${skill.name}: ask where Aman used it`}
+      onClick={() => onPick(skill.name)}
+    >
       <SkillIcon skill={skill} />
       <span className="skills-galaxy-satellite-name">{skill.name}</span>
-    </div>
+    </button>
   );
 }
 
-export function SkillsGalaxy() {
+const toneOf = (name: string) => skillOrbits.find((orbit) => orbit.core?.name === name || orbit.rings.some((ring) => ring.skills.some((skill) => skill.name === name)))?.tone;
+
+/** `focus` is the skill Nebo is explaining: its orbit comes forward and waits. `id` changes each time one is asked for. */
+export function SkillsGalaxy({ focus, onPick }: { focus: { name: string; id: number } | null; onPick: (name: string) => void }) {
   const [selectedTone, setSelectedTone] = useState<SkillOrbitTone>(skillOrbits[0].tone);
   // WCAG 2.2.2: the orbits move continuously, so visitors need a way to stop them.
   const [paused, setPaused] = useState(false);
   const group = skillOrbits.find((orbit) => orbit.tone === selectedTone) ?? skillOrbits[0];
   const CoreIcon = tabIcons[group.tone];
+  const [shownFocus, setShownFocus] = useState(focus?.id);
+  if (focus && focus.id !== shownFocus) {
+    // Open the galaxy that holds the skill being explained.
+    setShownFocus(focus.id);
+    setSelectedTone(toneOf(focus.name) ?? selectedTone);
+  }
+  const stage = useRef<HTMLDivElement>(null);
+  useGalaxy(stage, { paused, focus: focus?.name, tone: selectedTone });
 
   return (
-    <div className={`skills-galaxy ${paused ? "skills-galaxy-paused" : ""}`}>
+    <div id="galaxy" className={`skills-galaxy ${paused ? "skills-galaxy-paused" : ""}`}>
       <div className="skills-galaxy-switcher" role="group" aria-label="Choose skills view" data-active={selectedTone}>
         {skillOrbits.map((orbit) => {
           const TabIcon = tabIcons[orbit.tone];
@@ -137,39 +142,41 @@ export function SkillsGalaxy() {
           </div>
           <div className="skills-galaxy-panel" key={group.tone}>
             {group.tone === "cloud" ? (
-              <div className="skills-cloud-stage">
+              <div ref={stage} className="skills-cloud-stage">
                 {group.rings.map((ring, ringIndex) => (
                   <div key={ring.name} role="group" aria-label={`${ring.name} services`} className={`skills-cloud-orbit skills-cloud-orbit-${ringIndex}`}>
                     <div className="skills-cloud-ring" aria-hidden="true" />
                     <h4 className="skills-cloud-ring-title"><RingMark ring={ring} />{ring.name}</h4>
                     <div className="skills-cloud-services">
                       {ring.skills.map((skill, index) => (
-                        <CloudSatellite key={skill.name} skill={skill} index={index} count={ring.skills.length} ringIndex={ringIndex} />
+                        <Satellite key={skill.name} cloud skill={skill} index={index} count={ring.skills.length} ringIndex={ringIndex} onPick={onPick} />
                       ))}
                     </div>
                   </div>
                 ))}
                 {group.core ? (
-                  <div
+                  <button
+                    type="button"
                     className="skills-cloud-core"
-                    tabIndex={0}
-                    aria-label={`${group.core.name} — ${group.core.description}`}
+                    data-skill={group.core.name}
+                    aria-label={`${group.core.name}, ${group.core.description}: ask where Aman used it`}
+                    onClick={() => onPick(group.core!.name)}
                   >
                     <SkillIcon skill={group.core} />
                     <span className="skills-cloud-core-label">
                       <strong>{group.core.name}</strong>
                       <small>{group.core.description}</small>
                     </span>
-                  </div>
+                  </button>
                 ) : null}
               </div>
-            ) : <div className="skills-stack-stage">
+            ) : <div ref={stage} className="skills-stack-stage">
               {group.rings.map((ring, ringIndex) => (
                 <div key={ring.name} role="group" aria-label={`${ring.name} skills`} className={`skills-stack-orbit skills-stack-orbit-${ringIndex}`}>
                   <h4 className="skills-stack-ring-title"><RingMark ring={ring} />{ring.name}</h4>
                   <div className="skills-galaxy-rotator">
                     {ring.skills.map((skill, index) => (
-                      <SkillSatellite key={skill.name} skill={skill} index={index} count={ring.skills.length} ringIndex={ringIndex} />
+                      <Satellite key={skill.name} cloud={false} skill={skill} index={index} count={ring.skills.length} ringIndex={ringIndex} onPick={onPick} />
                     ))}
                   </div>
                 </div>
@@ -180,6 +187,7 @@ export function SkillsGalaxy() {
             </div>}
           </div>
           <div className="skills-galaxy-toolbar">
+            <span className="skills-galaxy-hint">Drag to spin. Tap a skill to ask Nebo about it.</span>
             <button
               type="button"
               className="skills-motion-toggle"

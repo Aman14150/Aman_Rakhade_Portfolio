@@ -1,0 +1,78 @@
+/* Light mode. The original design is dark, so this file only changes what has to change.
+   The skills galaxy, the hero scene and the project pictures stay dark on purpose: they are windows into space. */
+:root[data-theme="light"] {
+  --background: #eef1f7; --foreground: #17203a; --muted: #55617a;
+  --l-card: #ffffff; --l-line: rgb(33 52 92 / .14); --l-ink: #131c36; --l-text: #3a4763; --l-soft: #56627c; --l-warm: #b23a0c;
+  color-scheme: light;
+}
+[data-theme="light"] body { background: radial-gradient(circle at 10% 6%, rgb(255 107 53 / .13), transparent 26%), radial-gradient(circle at 88% 22%, rgb(86 160 222 / .16), transparent 28%), radial-gradient(circle at 76% 78%, rgb(214 130 190 / .12), transparent 24%), var(--background); }
+[data-theme="light"] body::before { background-image: linear-gradient(rgb(33 52 92 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(33 52 92 / .05) 1px, transparent 1px); }
+[data-theme="light"] body::after { display: none; }
+[data-theme="light"] .portfolio-scene::before { background-image: radial-gradient(circle, rgb(40 70 130 / .35) 1px, transparent 1.7px), radial-gradient(circle, rgb(20 130 170 / .4) 1.3px, transparent 2.1px), radial-gradient(circle, rgb(40 70 130 / .2) .7px, transparent 1.3px), radial-gradient(circle, rgb(220 90 40 / .4) 1px, transparent 1.8px); }
+[data-theme="light"] :is(a, button, summary):focus-visible { outline-color: #1c4fae; }
+[data-theme="light"] ::selection { color: #131c36; }
+
+/* Header */
+[data-theme="light"] .header-backdrop { background: linear-gradient(to bottom, rgb(238 241 247 / .8), rgb(238 241 247 / .5) 65%, transparent); }
+[data-theme="light"] .site-header { border-color: var(--l-line); background: rgb(255 255 255 / .86); box-shadow: 0 14px 34px rgb(33 52 92 / .14); }
+[data-theme="light"] .section-nav-link { color: var(--l-text); } [data-theme="light"] .section-nav-link:hover { color: var(--l-ink); }
+[data-theme="light"] .section-nav-link[aria-current] { color: #8c2b06; }
+[data-theme="light"] :is(.profile-toggle, .profile-close, .theme-toggle) { border-color: var(--l-line); background: #f5f7fb; color: var(--l-ink); }
+[data-theme="light"] :is(.profile-toggle, .profile-close, .theme-toggle):hover { background: #e6ebf5; }
+[data-theme="light"] .top-bar :is(.profile-toggle, .theme-toggle) { background: rgb(255 255 255 / .9); box-shadow: 0 14px 34px rgb(33 52 92 / .14); }
+[data-theme="light"] .top-bar :is(.profile-toggle, .theme-toggle):hover { background: #e6ebf5; }
+[data-theme="light"] .theme-sun { opacity: 0; transform: rotate(90deg) scale(.5); } [data-theme="light"] .theme-moon { opacity: 1; transform: none; }
+
+/* Panels */
+[data-theme="light"] .portfolio-main > .narrative-shell:not(#skills) { border-color: var(--l-line); background: linear-gradient(145deg, #ffffff, #f6f8fc 72%); box-shadow: 0 24px 60px rgb(33 52 92 / .09); }
+[data-theme="light"] .portfolio-main > .hero-section { background: radial-gradient(circle at 78% 55%, rgb(255 107 53 / .16), transparent 42%), linear-gradient(120deg, #ffffff, #f1f5fb 64%, #e6eefa); }
+[data-theme="light"] :is(.hero-title, .portfolio-main > :not(#skills) .section-title, .project-card h3, .experience-card-heading h3, .certification-provider, .education-card h3) { color: var(--l-ink); }
+[data-theme="light"] .hero-title-intro { color: var(--l-soft); }
+[data-theme="light"] :is(.hero-role, .project-outcome, .experience-company, .education-result, .contact-feature-label) { color: var(--l-warm); }
+[data-theme="light"] :is(.hero-summary, .project-summary, .project-card > p, .project-card p.text-slate-300, .experience-summary, .contact-intro p) { color: var(--l-text); }
+[data-theme="light"] .project-card > .project-outcome { color: var(--l-warm); }
+[data-theme="light"] :is(.project-period, .experience-points, .certification-details p, .certification-skills p, .certification-collection-row span, .contact-link-copy small, .education-card li, .project-shots figcaption) { color: var(--l-soft); }
+[data-theme="light"] .education-card .education-result { color: var(--l-warm); }
+[data-theme="light"] :is(.project-card, .experience-card, .experience-entry-active .experience-card, .certification-card, .education-card, .contact-row, .certification-collection-row) { border-color: var(--l-line); background: linear-gradient(150deg, #ffffff, #f7f9fd); box-shadow: 0 16px 34px rgb(33 52 92 / .1), inset 0 1px 0 #fff; }
+[data-theme="light"] .experience-entry-active .experience-card { border-color: rgb(255 107 53 / .5); }
+[data-theme="light"] :is(.project-card:hover, .project-card:focus-within) { border-color: rgb(255 107 53 / .5); box-shadow: 0 30px 60px rgb(33 52 92 / .2); }
+[data-theme="light"] :is(.experience-card-heading, .certification-provider, .certification-skills, .certification-credential + .certification-credential, .project-details, .experience-points) { border-color: var(--l-line); }
+[data-theme="light"] .project-details summary, [data-theme="light"] .project-flow-value { color: var(--l-ink); }
+[data-theme="light"] .project-flow-label { color: #3a6484; }
+[data-theme="light"] .project-story-card { border-color: var(--l-line); background: #f3f6fb; } [data-theme="light"] .project-story-card-impact { border-color: rgb(255 107 53 / .35); background: #fff1ea; }
+[data-theme="light"] :is(.stack-chip, .certification-skills li, .experience-period) { border-color: var(--l-line); background: #eff3f9; color: #334061; }
+[data-theme="light"] :is(.project-card-link, .certification-details .project-card-link) { color: var(--l-warm); }
+[data-theme="light"] .certification-details h4, [data-theme="light"] .education-card strong, [data-theme="light"] .contact-link-copy strong { color: var(--l-ink); }
+[data-theme="light"] .certification-placeholder { border-color: var(--l-line); color: var(--l-warm); }
+[data-theme="light"] :is(.hero-secondary-button, .identity-social-link, .identity-resume-button) { border-color: rgb(33 52 92 / .2); background: #fff; color: var(--l-ink); }
+[data-theme="light"] :is(.hero-secondary-button, .identity-social-link, .identity-resume-button):hover { border-color: rgb(255 107 53 / .6); background: #fff5f0; color: var(--l-ink); }
+[data-theme="light"] :is(.hero-illustration, .project-visual) { box-shadow: -18px 34px 50px rgb(33 52 92 / .3), inset 0 1px 0 rgb(255 255 255 / .14); }
+[data-theme="light"] .project-shots a { box-shadow: 0 18px 34px rgb(33 52 92 / .24); } [data-theme="light"] .project-shots img { border-color: var(--l-line); }
+[data-theme="light"] .experience-list::before { background: #dbe2ee; box-shadow: inset 1px 1px 2px rgb(33 52 92 / .3), 1px 1px 0 #fff; }
+[data-theme="light"] .experience-entry:not(.experience-entry-active) .experience-marker { border-color: #c3cde0; background: radial-gradient(circle at 34% 28%, #fff, #d9e1ee 52%, #a9b6cd); color: #334061; box-shadow: inset 0 2px 2px #fff, inset 0 -4px 7px rgb(33 52 92 / .2), 0 8px 12px rgb(33 52 92 / .22); }
+[data-theme="light"] .experience-points li::marker { color: #e0531d; }
+
+/* Contact */
+[data-theme="light"] .contact-feature { border-color: rgb(255 107 53 / .35); background: radial-gradient(circle at 90% 0, rgb(255 107 53 / .2), transparent 46%), #fff; box-shadow: 0 16px 34px rgb(33 52 92 / .1); }
+[data-theme="light"] :is(.contact-primary-link, .contact-copy-button) { color: var(--l-ink); } [data-theme="light"] .contact-primary-link:hover { color: var(--l-warm); }
+[data-theme="light"] :is(.contact-primary-link svg, #contact .contact-row > svg:last-child) { color: var(--l-warm); }
+[data-theme="light"] .contact-link-icon { background: #fff0e9; color: var(--l-warm); } [data-theme="light"] .contact-copy-status { color: var(--l-text); }
+[data-theme="light"] .back-to-top { border-color: var(--l-line); background: #fff; color: var(--l-ink); }
+
+/* Profile drawer */
+[data-theme="light"] .profile-drawer { border-color: var(--l-line); background: linear-gradient(160deg, #ffffff, #eef2f9); color: var(--l-ink); }
+[data-theme="light"] .profile-drawer .identity-summary-card { border-color: var(--l-line); background: radial-gradient(circle at 50% 18%, rgb(255 107 53 / .16), transparent 48%), #fff; }
+[data-theme="light"] .profile-drawer .identity-detail-list { border-color: var(--l-line); background: #fff; }
+[data-theme="light"] .profile-drawer .identity-detail-item + .identity-detail-item { border-color: var(--l-line); }
+[data-theme="light"] :is(.profile-drawer-toolbar > span, .identity-detail-label) { color: var(--l-soft); }
+[data-theme="light"] .identity-detail-value, [data-theme="light"] .identity-name { color: var(--l-ink); }
+[data-theme="light"] .identity-detail-item svg, [data-theme="light"] .profile-drawer .identity-role { color: var(--l-warm); }
+[data-theme="light"] .identity-avatar-wrap { border-color: #fff; background: #fff; box-shadow: 0 18px 36px rgb(33 52 92 / .24); }
+[data-theme="light"] .identity-avatar-night { display: none; } [data-theme="light"] .identity-avatar-day { display: block; }
+
+/* Nebo */
+[data-theme="light"] .nebo-layer { --nebo-edge: rgb(28 134 184 / .45); --nebo-tail: rgb(255 255 255 / .96); --nebo-dot: #1c86b8; --nebo-scroll: rgb(28 134 184 / .5); --nebo-panel: rgb(255 255 255 / .8); --nebo-line: rgb(33 52 92 / .2); --nebo-text: #131c36; --nebo-soft: #414d68; --nebo-fill: rgb(255 255 255 / .55); }
+[data-theme="light"] .nebo-dock { box-shadow: 0 18px 44px rgb(33 52 92 / .24); }
+[data-theme="light"] .nebo canvas { filter: drop-shadow(0 6px 10px rgb(33 52 92 / .28)); }
+[data-theme="light"] [data-mark] { outline-color: #1c86b8; box-shadow: 0 0 0 9px rgb(28 134 184 / .14), 0 20px 50px rgb(28 134 184 / .24) !important; }
+[data-theme="light"] .nebo-dock:focus-within { border-color: #1c86b8; }

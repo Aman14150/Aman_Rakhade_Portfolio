@@ -1623,7 +1623,7 @@ a {
   .profile-is-open .hero-illustration-canvas { grid-template-columns:1fr 1rem 1fr; gap:.35rem; padding:.8rem; }
   .profile-is-open .hero-illustration-source,.profile-is-open .hero-illustration-result { min-height:10rem; padding:.7rem; }
   .profile-is-open .hero-illustration-source-items > span { padding:.38rem; font-size:.56rem; }
-  .profile-is-open .hero-illustration-source-label { display:none; }
+  .profile-is-open .hero-illustration-source-label-full { display:none; }
   .profile-is-open .hero-illustration-source-label-compact { display:inline; }
 }
 
