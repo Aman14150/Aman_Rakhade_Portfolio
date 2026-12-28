@@ -410,7 +410,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
         checkTouch(foe, nebo);
         there += 1;
         if (near && (foe.aims -= dt) <= 0) {
-          foe.aims = (foe.kind === "mothership" ? 1.1 : 2.3) + Math.random() * 1.2;
+          foe.aims = (foe.kind === "mothership" ? 1.5 : 2.3) + Math.random() * 1.2;
           shootAt(foe, nebo, speed);
         }
         foe.fires -= dt;

@@ -8,7 +8,7 @@ export const kinds: Record<Kind, { health: number; points: number; /** Shield lo
   virus: { health: 3, points: 10, harm: 1.2, hurt: 5 },
   bot: { health: 5, points: 25, harm: 1.6, hurt: 7 },
   alien: { health: 8, points: 50, harm: 2, hurt: 9 },
-  mothership: { health: 34, points: 300, harm: 3, hurt: 12 },
+  mothership: { health: 34, points: 300, harm: 3, hurt: 9 }, // eased from 12 after test pilots lost 1 fight in 4
 };
 
 /** However many there are, a full shield lasts at least this many seconds. */
