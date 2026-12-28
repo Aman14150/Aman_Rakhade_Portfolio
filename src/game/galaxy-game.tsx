@@ -501,6 +501,8 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
       aria-label="Nebo's Galaxy, a game about Aman's projects"
       tabIndex={-1}
       onCancel={(event) => {
+        // One Chrome won't let the page stop is followed by a close: onClose goes back then, so not here as well.
+        if (!event.cancelable) return;
         event.preventDefault();
         // Close requests without a key, such as the Android back gesture, still go back one step.
         // An Escape the keyboard handler just took must not go back a second time.

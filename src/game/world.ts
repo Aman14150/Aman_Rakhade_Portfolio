@@ -225,7 +225,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
       const [dx, dy, dz] = [Math.abs(at.x - x), at.y - y, Math.abs(at.z - z)];
       return Math.hypot(at.x - planet.x, at.y - planet.y - 1.2, at.z - planet.z) < planet.radius
         || (dx < STATION_WIDTH / 2 && dz < 1.6 && Math.abs(dy) < 0.9) // the belt
-        || (dx < 1.9 && dz < 1.9 && dy > 0 && dy < 4.4); // the machine on top of it
+        || (dx < 1.8 && dz < 1.5 && dy > 1.15 && dy < 4.3); // the machine on top of it, above the belt
     }),
     onHurt: (loss) => hurt(loss),
     onTouch: (loss, away) => {
