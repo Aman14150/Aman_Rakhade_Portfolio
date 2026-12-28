@@ -48,6 +48,8 @@
 .nebo-remark button { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; margin: .2rem .75rem .25rem; padding: 0 .7rem; border-radius: .55rem; background: #ff6b35; color: #1d0b04; font-size: .76rem; font-weight: 700; cursor: pointer; transition: transform 160ms ease, background-color 160ms ease; }
 .nebo-remark button:hover { background: #ff8557; } .nebo-remark button:active { transform: scale(.97); }
 .nebo-answer { display: flex; flex-direction: column; max-height: min(9.25rem, 32dvh); border-bottom: 1px solid var(--nebo-line); animation: nebo-step 240ms ease-out; }
+/* Answers in several parts need room for Pause, Next and Stop. */
+.nebo-answer:has(.nebo-controls) { max-height: min(12.5rem, 42dvh); }
 .nebo-head { display: flex; flex: none; align-items: center; padding: .2rem .25rem 0 .75rem; color: var(--nebo-soft); font-size: .72rem; }
 .nebo-head p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nebo-head button { display: grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: .5rem; cursor: pointer; }
