@@ -260,8 +260,11 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     // Somewhere ahead of Nebo, so there is something to see at once.
     const ahead = nebo.clone().add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(26));
     const threat = threatOf(tally.round);
-    const able = targetsOf(threat).filter((index) => index !== last && index !== busy);
-    planet = (able.length ? able : targetsOf(threat))
+    // Never the planet the autopilot is flying to, if any other will do; preferably not the last one either.
+    const targets = targetsOf(threat);
+    const free = targets.filter((index) => index !== busy);
+    const fresh = free.filter((index) => index !== last);
+    planet = (fresh.length ? fresh : free.length ? free : targets)
       .sort((a, b) => centre(a).distanceTo(ahead) - centre(b).distanceTo(ahead))[0];
     last = planet;
     shield = 100;
@@ -269,6 +272,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     lastGap = Infinity;
     wave = waveOf(tally.round);
     const middle = centre(planet);
+    focus.copy(middle);
     front = Math.atan2(nebo.x - middle.x, nebo.z - middle.z);
     hear(wave.includes("mothership") ? "bossAlarm" : "alarm", nebo);
     foes = wave.map((kind, index) => {
@@ -329,6 +333,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     wait = CALM_S;
     clear();
     tell(false, null);
+    tellWait();
   };
   /** Flying away: faster and smaller until they are gone. */
   const moveLeaving = (dt: number, eye: Vector3) => {

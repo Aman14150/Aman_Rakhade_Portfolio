@@ -86,6 +86,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
   /** The last press was a shot, so the click that follows must not fly anywhere. */
   const shot = useRef(false);
   const escapeAt = useRef(-Infinity); // when the keyboard last took an Escape
+  const leaving = useRef(false); // the game itself is closing its window
   const live = useRef({ docked, phase, invite, beside, over, battle });
   useEffect(() => { live.current = { docked, phase, invite, beside, over, battle }; }, [battle, beside, docked, invite, over, phase]);
   // Nothing stays pressed when a project opens or the game ends.
@@ -168,6 +169,8 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
       setInvite(false);
       held.current.clear();
       endPress.current?.();
+      stickFinger.current = null; // the old stick may never hear that finger lift
+      if (knob.current) knob.current.style.transform = "";
       if (progress.ended) Object.assign(progress, { ended: false, tally: { round: 0, score: 0 } });
       setScore({ total: progress.tally.score, combo: 0 });
     };
@@ -311,6 +314,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
 
   /* ---------- Actions ---------- */
   const close = useCallback(() => {
+    leaving.current = true;
     dialog.current?.close?.(); // gives the focus back to the button that opened the game
     onClose();
   }, [onClose]);
@@ -348,6 +352,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
     else say("Follow the red arrow"); // the only planet left is under attack
   }, [flyTo, say]);
   const openOnPage = (id: ProjectId) => {
+    leaving.current = true;
     dialog.current?.close?.();
     onOpenProject(id);
   };
@@ -502,8 +507,15 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
         if (event.timeStamp - escapeAt.current < 250) return;
         goBack();
       }}
-      // Some browsers close a window on a second Escape whatever the page says.
-      onClose={onClose}
+      // After a few close requests in a row without a click or key in between (Android back),
+      // Chrome closes the window whatever the page says. Then open it again and go back one step,
+      // so only the game's own Exit (or a step back from the top level) ends the game.
+      onClose={() => {
+        const element = dialog.current;
+        if (leaving.current || !element || typeof element.showModal !== "function" || !element.isConnected) return onClose();
+        element.showModal();
+        goBack();
+      }}
     >
       <div
         ref={holder}

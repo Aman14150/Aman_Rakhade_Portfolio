@@ -362,6 +362,7 @@ export function PortfolioPage() {
     if (!profileOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (document.documentElement.dataset.playing) return; // the game takes Escape while it is open
         setProfileOpen(false);
         profileToggle.current?.focus();
       }

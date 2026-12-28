@@ -222,7 +222,10 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     },
     solid: (at) => worlds.some(({ planet, station }) => {
       const { x, y, z } = station.group.position;
-      return Math.hypot(at.x - planet.x, at.y - planet.y - 1.2, at.z - planet.z) < planet.radius || (Math.abs(at.x - x) < STATION_WIDTH / 2 && Math.abs(at.z - z) < 1.6 && Math.abs(at.y - y) < 0.9);
+      const [dx, dy, dz] = [Math.abs(at.x - x), at.y - y, Math.abs(at.z - z)];
+      return Math.hypot(at.x - planet.x, at.y - planet.y - 1.2, at.z - planet.z) < planet.radius
+        || (dx < STATION_WIDTH / 2 && dz < 1.6 && Math.abs(dy) < 0.9) // the belt
+        || (dx < 1.9 && dz < 1.9 && dy > 0 && dy < 4.4); // the machine on top of it
     }),
     onHurt: (loss) => hurt(loss),
     onTouch: (loss, away) => {
@@ -686,6 +689,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
       events.onDown();
     }
     invaders.update(dt, position, velocity, yaw, eye, docked === null && moved && !down, target, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
+    if (target !== null && target === invaders.planet()) setTarget(null); // the way to an attack is flown by hand
     const crash = meteors.update(dt, position, steering() && time > safeUntil);
     if (crash) {
       velocity.copy(crash.away).multiplyScalar(14);
