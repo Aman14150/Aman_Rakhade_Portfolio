@@ -11,6 +11,7 @@ Personal portfolio of Aman R. Rakhade, an AI Engineer. Nebo, a small 3D robot, f
 - **Experience** and **education**
 - **Skills** – a 3D galaxy: drag to spin it, or tap a skill to see where it was used
 - **Badges** and **Contact**
+- **Nebo's Galaxy** – an optional game: fly Nebo to eight planets, one for each project
 - **Nebo** – sleeps in the corner until the visitor scrolls, clicks or presses a key
 
 Dark is the default. The button in the top right corner switches to light, with the new colours spreading out from it.
@@ -21,6 +22,20 @@ Dark is the default. The button in the top right corner switches to light, with 
 - While the visitor scrolls, the bubble shows three waving dots. When they stop, it says one line about the card they stopped at (`CARD_NOTES` in `nebo.tsx`).
 - The bubble holds the short notes, the answers and the question box. The arrow hides an answer; the X closes Nebo and the bubble for the rest of the visit. Tapping Nebo brings them back.
 - Nebo can be dragged and thrown. If the browser can't run 3D graphics, a still picture (`public/nebo.webp`) is used.
+
+## Nebo's Galaxy
+
+A third-person game that opens over the page from **Play Nebo's Galaxy**. Nebo wears a winged jetpack, flies between eight planets and protects them from cyber attacks.
+
+- **Planets** – each is a project. Nothing opens by itself: Nebo waits beside a planet until the visitor presses **Open**. Its machine shows the idea with made-up data, then the card shows the real result from `portfolio.ts`.
+- **Skills** – every skill that a project used. Each one gives back 10% life (never above 100%), makes the laser quicker (up to 20 skills) and lights up the projects that used it. A skill comes back after 40 seconds, once Nebo is away from it.
+- **Attacks** – real threats, such as SQL injection, prompt injection, ransomware and a DDoS flood (`threats.ts`), go for projects that have the part they target. The banner lists the skills that help; collecting one of them doubles the laser. Every fifth attack brings the mothership. There are 20 seconds of flying before each one, with a countdown in the middle of the top bar that stands still while a project is open; after a visit there are always at least 10 seconds left. A red arrow points the way, and only the visitor can fly there. An attack never locks a project.
+- **Life** – starts at 100%. Red shots, flying into an attacker and hitting an asteroid with a hot orange edge take some away. Asteroids do no harm while Nebo floats, is on autopilot or shows a project. At 0% the game is over: **Restart** or **Exit game**. Visited planets and collected skills are kept until the page is reloaded.
+- **Controls** – WASD or the arrow keys to fly, Shift for speed, Space or a click on an attacker to fire, E to open a planet, Escape to leave, M for sound. The mouse aims; without it the laser aims by itself. Phones get a stick, a speed button and a fire button.
+- **Sound** – off until the visitor presses **Sound**, then remembered. All effects are made in code, so there are no audio files. They come from the side where things happen, and stop when the page is hidden.
+- **Graphics** – planets, metal, stone and sky are painted by code when the game starts, so there are no 3D or picture files to download. Bright parts glow, one sun casts soft shadows, and shiny parts mirror the sky.
+- **Loading** – the game is a separate download that starts when someone is about to play. On slow devices it drops the glow and shadows first and then the resolution, but only if that really makes it faster. It says what to do if 3D graphics are off.
+- With reduced motion turned on, invaders move slowly, Nebo jumps to a planet and the machine shows its result at once.
 
 ## How the guide works
 
@@ -86,8 +101,27 @@ src/
     nebo-model.ts   The 3D model
     nebo-face.ts    Faces for each mood
     flight.ts       Where Nebo and the bubble float
+  game/
+    planets.ts      The map, the eight demos and where skills float (data only)
+    galaxy-game.tsx  Buttons, project card, keyboard and touch
+    world.ts        Flying, camera and planets
+    station.ts      The machines
+    battle.ts       The rules: attacks, life, laser and points
+    threats.ts      The attacks: what each one is, what it targets and which skills help
+    invaders.ts     The attackers: looks, moves and shots
+    meteors.ts      Asteroids that cross Nebo's way
+    effects.ts      Laser beams, bursts and floating points
+    sound.ts        Sound effects, made in code
+    jetpack.ts      Nebo's jetpack, its wings and flames
+    smoke.ts        The white smoke behind it
+    space.ts        Planets, rings, rocks, stars and skill crystals
+    surface.ts      Paints planets, stone and sky on the graphics card
+    picture.ts      The glow and the final colours
+    merge.ts        Joins parts that never move, for speed
+    paint.ts        Pictures drawn in code
+    use-game.ts     Downloads the game when it is needed
 assistant/        Optional AI helper
-tests/            190 visitor questions and the server checks
+tests/            190 visitor questions, the server checks and the game map
 public/           Portrait, resume, badges, app screens, logos
 ```
 
@@ -97,7 +131,7 @@ Change facts in `src/data/portfolio.ts`; the page and the guide both read from i
 
 - **`projects`** – `images` adds pictures to **Explore project**
 - **`skillGroups`** – `evidence` lists where a skill was used. Only add a project or job that really used it
-- New project: also add a line to `CARD_NOTES` in `src/robot/nebo.tsx`, and its everyday names to `projectAliases` and `PLAIN_WORDS` in `engine.ts`
+- New project: also add a line to `CARD_NOTES` in `src/robot/nebo.tsx`, and its everyday names to `projectAliases` and `PLAIN_WORDS` in `engine.ts`. Give it a planet in `src/game/planets.ts`; `npm test` checks that it has one and that nothing overlaps
 
 Paths to files in `public/` start with `/`; components add the base path.
 
@@ -118,7 +152,7 @@ Open http://localhost:3000/Aman_Rakhade_Portfolio.
 |---|---|
 | `npm run dev` | Development server (Webpack) |
 | `npm run dev:ai` | Development server plus the optional AI helper |
-| `npm test` | Guide questions and server checks |
+| `npm test` | Guide questions, server checks and the game map |
 | `npm run build` | Static export to `out/` |
 | `npm run preview` | Build, then serve `out/` on port 3000 |
 | `npm run start` | Serve an existing `out/` build |

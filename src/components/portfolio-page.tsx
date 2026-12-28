@@ -12,6 +12,7 @@ import {
   Database,
   FolderGit2,
   FileText,
+  Gamepad2,
   Mail,
   Menu,
   ScanLine,
@@ -36,11 +37,13 @@ import {
   profile,
   projects,
   type ProjectEntry,
+  type ProjectId,
 } from "@/data/portfolio";
 import { SkillsGalaxy } from "@/components/skills-galaxy";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useReveal } from "@/components/use-reveal";
 import { useDepth } from "@/components/use-depth";
+import { useGame } from "@/game/use-game";
 import type { Step } from "@/guide/engine";
 import { useGuide } from "@/guide/use-guide";
 import { Nebo } from "@/robot/nebo";
@@ -296,6 +299,7 @@ export function PortfolioPage() {
   const anchorNavigationTimerRef = useRef<number | null>(null);
   const anchorNavigationReleaseRef = useRef<(() => void) | null>(null);
   const [featuredProject, ...remainingProjects] = projects;
+  const { Game, play, prepare, stop, label } = useGame();
   const [focusSkill, setFocusSkill] = useState<{ name: string; id: number } | null>(null);
   // Before Nebo goes somewhere, open whatever hides it.
   const onStep = useCallback((step: Step) => {
@@ -330,6 +334,19 @@ export function PortfolioPage() {
     anchorNavigationReleaseRef.current = releaseNavigation;
     window.addEventListener("scrollend", releaseNavigation, { once: true });
     anchorNavigationTimerRef.current = window.setTimeout(releaseNavigation, 3000);
+  };
+
+  /** Leaves the game and shows a project's card on the page. */
+  const openProject = (id: ProjectId) => {
+    stop();
+    if (projects.findIndex((project) => project.id === id) > 2) setShowMoreProjects(true);
+    beginAnchorNavigation("#projects");
+    window.setTimeout(() => {
+      const card = document.getElementById(`project-${id}`);
+      card?.querySelector("details")?.setAttribute("open", "");
+      card?.scrollIntoView({ block: "start" });
+      card?.querySelector("summary")?.focus({ preventScroll: true });
+    }, 80);
   };
 
   const toggleProfile = () => {
@@ -499,6 +516,7 @@ export function PortfolioPage() {
                     <p className="hero-summary text-slate-300">{profile.heroSummary}</p>
                   </motion.div>
                   <motion.div variants={fadeUp} className="hero-actions">
+                    <button type="button" className="hero-secondary-button play-button" onClick={() => void play()} onPointerEnter={prepare}><Gamepad2 className="h-5 w-5" aria-hidden="true" />{label("Play Nebo's Galaxy")}</button>
                     <a href={`${BASE}${profile.resume}`} download className="hero-secondary-button"><DownloadIcon className="h-4 w-4" />Resume</a>
                     <span className="hero-social-pair">
                       <a href={profile.github} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="GitHub profile"><GitHubIcon className="h-5 w-5" /></a>
@@ -649,6 +667,7 @@ export function PortfolioPage() {
           <BackToTop focusTargetId="main-content" />
         </div>
         <Nebo guide={guide} />
+        {Game ? <Game onClose={stop} onOpenProject={openProject} /> : null}
       </div>
     </MotionConfig>
   );

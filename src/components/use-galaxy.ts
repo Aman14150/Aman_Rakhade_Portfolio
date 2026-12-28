@@ -54,7 +54,7 @@ export function useGalaxy(stage: RefObject<HTMLDivElement | null>, { paused, foc
       frame = visible ? window.requestAnimationFrame(tick) : 0;
       const dt = Math.min(0.05, (now - before) / 1000);
       before = now;
-      if (!active) return;
+      if (!active || document.documentElement.dataset.playing) return;
       const { paused: isPaused, focus: name } = live.current;
       const chosen = name ? satellites.find((item) => item.element.dataset.skill === name) : undefined;
       // Pointing at or tabbing into the galaxy holds it still, so labels can be read.

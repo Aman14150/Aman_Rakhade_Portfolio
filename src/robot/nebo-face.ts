@@ -1,5 +1,7 @@
 // Nebo's face: emoji-like expressions drawn in light on the glass.
 
+import { roundBox } from "@/robot/round-box";
+
 export type Mood = "calm" | "happy" | "curious" | "thinking" | "surprised" | "unsure" | "asleep" | "love" | "starry" | "wink" | "dizzy" | "cool";
 
 export const FACE_WIDTH = 420;
@@ -62,7 +64,7 @@ export function drawFace(pen: CanvasRenderingContext2D, { mood, open, gaze, beat
       pen.stroke();
     } else if (mood === "cool") {
       pen.beginPath();
-      pen.roundRect(x - 48, y - 26, 96, 50, [8, 8, 26, 26]);
+      roundBox(pen, x - 48, y - 26, 96, 50, [8, 8, 26, 26]);
       pen.fill();
       if (side === 1) pen.fillRect(middle - 40, y - 24, 80, 10);
     } else {
@@ -70,7 +72,7 @@ export function drawFace(pen: CanvasRenderingContext2D, { mood, open, gaze, beat
       const width = 66 * big;
       const height = Math.max(9, 90 * big * open * (mood === "unsure" ? 0.62 : 1));
       pen.beginPath();
-      pen.roundRect(x - width / 2, y - height / 2, width, height, Math.min(width, height) / 2);
+      roundBox(pen, x - width / 2, y - height / 2, width, height, Math.min(width, height) / 2);
       pen.fill();
       if (height > 40) {
         // A catch-light keeps the eyes lively.

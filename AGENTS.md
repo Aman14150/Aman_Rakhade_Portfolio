@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Working on Nebo's Galaxy (src/game)
+
+Read `.claude/HANDOFF.md` first, if it exists: it has the owner's rules, what was done, and what is still open. A push to `main` publishes the live site, so never push or merge without the owner's clear yes.

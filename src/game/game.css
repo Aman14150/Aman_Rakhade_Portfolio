@@ -1,0 +1,235 @@
+/* Nebo's Galaxy. Always dark, in light mode too: it is a window into space. Loaded only when the game opens. */
+html:has(.game[open]) { overflow: hidden; }
+.game { --glass: rgb(13 22 40 / .84); --line: rgb(142 226 244 / .34); position: fixed; inset: 0; z-index: 200; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #050813; color: #eef3fb; font-size: 1rem; line-height: 1.5; color-scheme: dark; user-select: none; -webkit-user-select: none; }
+.game:focus { outline: none; }
+.game::backdrop { background: #050813; }
+.game :is(button, a) { cursor: pointer; }
+.game :is(button, a):focus-visible { outline: 3px solid #8ee2f4; outline-offset: 2px; }
+.game-view, .game-labels { position: absolute; inset: 0; overflow: hidden; }
+.game-view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.game-labels { pointer-events: none; }
+
+/* Names in space. src/game/world.ts moves them. */
+.game-label, .game-skill { position: absolute; top: 0; left: 0; visibility: hidden; white-space: nowrap; will-change: transform; }
+.game-label { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .6rem; color: #fff; font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 10px #000, 0 0 3px #000; pointer-events: auto; }
+.game-label svg { color: #7fe3b0; }
+.game-label:hover { color: #ffc9a8; }
+.game-label[data-lit="true"] { border-radius: .7rem; background: #ffd36b; color: #1b1404; text-shadow: none; }
+.game-label[data-lit="true"] svg { color: inherit; }
+.game-skill { padding: .16rem .6rem; border: 1px solid var(--tone); border-radius: .6rem; background: rgb(8 14 28 / .82); color: var(--tone); font-size: .9rem; font-weight: 600; }
+
+/* Top row */
+.game-top { position: absolute; inset: max(.9rem, env(safe-area-inset-top)) 1rem auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem; pointer-events: none; }
+.game-top > * { pointer-events: auto; }
+.game-count, .game-map, .game-exit, .game-sound { min-height: 2.9rem; border: 1px solid rgb(255 255 255 / .16); border-radius: 1rem; background: var(--glass); }
+.game-count { display: flex; justify-self: start; align-items: center; gap: 1rem; padding: 0 1rem; color: #cdd8e8; font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.game-count b { color: #ff9a6c; font-size: 1.1rem; }
+.game-map { display: flex; align-items: center; padding: 0 .3rem; }
+.game-map button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+.game-map i { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: radial-gradient(circle at 34% 28%, var(--from), var(--to) 48%, var(--deep)); color: #06101f; transition: transform 160ms ease; }
+.game-map svg { padding: 1px; border-radius: 50%; background: #e9fff4; }
+.game-map button:active i { transform: scale(.92); }
+.game-map button[aria-current] i, .game-map button[data-target="true"] i { box-shadow: 0 0 0 2px #0d1628, 0 0 0 4px #ffd36b; }
+.game-map button[data-attack="true"] i { box-shadow: 0 0 0 2px #0d1628, 0 0 0 5px #ff3b5c; animation: game-nudge 700ms ease-in-out infinite alternate; }
+@media (hover: hover) { .game-map button:hover i { transform: scale(1.2); } :is(.game-exit, .game-sound):hover { background: rgb(38 50 78 / .95); } }
+.game-corner { display: flex; grid-column: -2; justify-self: end; gap: .5rem; }
+.game-sound { color: #a9b7cc; }
+.game-sound[aria-checked="true"] { border-color: rgb(142 226 244 / .6); color: #8ee2f4; }
+.game-exit, .game-sound { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: 0 1rem; font-size: .92rem; font-weight: 600; white-space: nowrap; }
+
+/* Short news, such as a skill that was just collected */
+.game-news { position: absolute; inset: 4.9rem 1rem auto; display: grid; justify-items: center; gap: .6rem; pointer-events: none; }
+.game-note { display: grid; justify-items: center; }
+.game-note p { max-width: 36rem; padding: .6rem 1.1rem; border: 1px solid rgb(255 211 107 / .28); border-radius: .9rem; background: rgb(30 25 12 / .4); color: rgb(255 236 196 / .92); font-size: .95rem; font-weight: 600; text-align: center; animation: game-in 260ms cubic-bezier(.16, 1, .3, 1); }
+
+/* An attack: who, where, and how much shield is left */
+.game-battle { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; border: 1px solid rgb(255 92 118 / .32); border-radius: 1rem; background: rgb(38 10 22 / .4); color: rgb(255 255 255 / .92); font-size: .92rem; animation: game-in 260ms cubic-bezier(.16, 1, .3, 1); }
+/* Small screens: the skills that help get their own line. */
+@media (max-width: 700px) { .game-battle { flex-wrap: wrap; justify-content: center; gap: .1rem .8rem; } .game-battle-way { flex-basis: 100%; justify-content: center; } }
+.game-battle-title { color: #fff; font-weight: 700; white-space: nowrap; }
+.game-shield { display: flex; align-items: center; gap: .6rem; color: #8ee2f4; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.game-shield i { width: 11rem; height: .55rem; border-radius: 1rem; background: rgb(255 255 255 / .16); overflow: hidden; }
+.game-shield i b { display: block; height: 100%; border-radius: inherit; background: #4fe3ff; transform-origin: left; transition: transform 300ms linear; }
+.game-shield span { color: #ffd9df; white-space: nowrap; }
+.game-battle[data-lost="true"] .game-shield svg { color: #ff5c76; }
+.game-battle-way { display: inline-flex; align-items: center; gap: .35rem; color: #ffd9df; font-size: .88rem; }
+.game-battle-way[data-ready="true"] { color: #ffd36b; font-weight: 700; }
+.game-battle-way svg { flex: none; fill: currentColor; }
+.game-score { color: #ffe9b8; }
+.game .game-score b { color: #ffd36b; }
+.game-score em { display: inline-block; margin-left: .35rem; color: #ffd36b; font-style: normal; font-weight: 800; animation: game-pop 240ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes game-pop { from { transform: scale(1.7); } }
+/* Nebo's life */
+.game-life { display: inline-flex; align-items: center; gap: .45rem; color: #ff6b8a; }
+.game-life i { width: 4.6rem; height: .5rem; border-radius: 1rem; background: rgb(255 255 255 / .16); overflow: hidden; }
+.game .game-life i b { display: block; height: 100%; border-radius: inherit; background: #ff5c7a; transform-origin: left; transition: transform 220ms cubic-bezier(.23, 1, .32, 1); }
+.game-life em { min-width: 2.6rem; color: #fff; font-style: normal; font-weight: 700; animation: game-pop 240ms cubic-bezier(.16, 1, .3, 1); }
+.game-life[data-low="true"] em { color: #ff8fa3; }
+.game-mark { display: none; }
+.game-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 9rem 1rem rgb(255 40 75 / .5); animation: game-hurt 520ms ease-out; }
+@keyframes game-hurt { from { opacity: 1; } }
+/* The end: Nebo has no life left */
+.game-over { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(5 8 19 / .62); animation: game-fade 300ms ease-out; }
+.game-over section { display: grid; justify-items: center; width: min(27rem, 100%); max-height: 100%; padding: 1.8rem 1.6rem 1.5rem; border: 1px solid rgb(255 92 118 / .55); border-radius: 1.4rem; background: rgb(20 12 26 / .96); overflow-y: auto; text-align: center; animation: game-in 320ms cubic-bezier(.16, 1, .3, 1); }
+.game-over section:focus { outline: none; }
+.game-over h2 { font-size: 2rem; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
+.game-over p { margin-top: .5rem; color: #d8e2f1; text-wrap: balance; }
+.game-over p b { color: #ffd36b; }
+.game-over .game-small { margin-top: 1rem; color: #a9b7cc; }
+@keyframes game-fade { from { opacity: 0; } }
+/* The marker around the invader that the laser will hit. src/game/world.ts moves it. */
+.game-lock { position: absolute; top: 0; left: 0; visibility: hidden; --c: #ffd36b; --l: linear-gradient(var(--c) 0 0); background: var(--l) 0 0 / 26% 3px, var(--l) 0 0 / 3px 26%, var(--l) 100% 0 / 26% 3px, var(--l) 100% 0 / 3px 26%, var(--l) 0 100% / 26% 3px, var(--l) 0 100% / 3px 26%, var(--l) 100% 100% / 26% 3px, var(--l) 100% 100% / 3px 26%; background-repeat: no-repeat; }
+.game-view[data-battle="true"] canvas { cursor: crosshair; }
+.game-label[data-attack="true"] { color: #ff8fa3; }
+/* Points the way to the attack. src/game/world.ts moves and turns it. */
+.game-arrow { position: absolute; top: 0; left: 0; visibility: hidden; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 0 5px rgb(255 59 92 / .3); color: #fff; }
+.game-arrow svg { animation: game-point 520ms ease-in-out infinite alternate; }
+@keyframes game-point { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
+/* Time left to explore: in the very middle of the top bar, with half of the planets on each side */
+.game-wait { display: grid; flex: none; align-content: center; justify-items: center; align-self: stretch; width: 4.9rem; margin: .25rem .3rem; border-radius: .8rem; background: rgb(255 255 255 / .1); color: #cdd8e8; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.game-wait span { font-size: .72rem; }
+.game-wait b { display: grid; place-items: center; min-height: 1.2rem; color: #fff; font-size: 1.05rem; }
+.game-wait[data-soon="true"] { background: #c81e40; color: #fff; }
+.game-wait[data-paused="true"] { background: rgb(255 255 255 / .06); }
+.game-wait[data-paused="true"] b { color: #b9c6d9; }
+.game .game-wait svg { padding: 0; background: none; }
+@keyframes game-nudge { to { opacity: .55; } }
+@keyframes game-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* Bottom: how to fly, and a shortcut */
+.game-bottom { position: absolute; inset: auto 1rem max(1.4rem, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: .8rem; pointer-events: none; }
+.game-bottom > * { pointer-events: auto; }
+/* Messages are soft glass: easy to read, and the game shows through. */
+.game-help, .game-note p, .game-battle { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
+.game-help { padding: .45rem 1rem; border-radius: 1rem; background: rgb(8 14 28 / .38); color: rgb(226 236 250 / .92); font-size: .95rem; text-align: center; }
+.game-help-touch { display: none; }
+.game-help kbd { display: inline-grid; place-items: center; min-width: 1.85rem; height: 1.85rem; margin-inline: .1rem; padding: 0 .5rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--glass); font: inherit; font-size: .88rem; font-weight: 600; }
+.game-next, .game-actions :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: 0 1.05rem; border: 1px solid rgb(255 255 255 / .22); border-radius: .85rem; background: rgb(255 255 255 / .08); color: #f4f7fb; font-size: .95rem; font-weight: 700; white-space: nowrap; transition: transform 160ms cubic-bezier(.23, 1, .32, 1), background-color 160ms ease; }
+.game-next { background: var(--glass); }
+.game-next kbd { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid rgb(29 11 4 / .5); border-radius: .4rem; font: inherit; font-size: .8rem; }
+@media (pointer: coarse) { .game-next kbd { display: none; } }
+.game-next:disabled { color: #b9c6d9; cursor: default; }
+.game .game-main { border-color: transparent; background: #ff6b35; color: #1d0b04; }
+.game :is(.game-next:not(:disabled), .game-actions *):active { transform: scale(.97); }
+@media (hover: hover) { .game :is(.game-next:not(:disabled), .game-actions :is(button, a)):hover { background: rgb(255 255 255 / .18); } .game .game-main:hover { background: #ff8557; } }
+
+/* Project card */
+.game-card, .game-invite { border: 1px solid var(--line); border-radius: 1.4rem; background: var(--glass); box-shadow: 0 24px 60px rgb(0 0 0 / .5); animation: game-in 320ms cubic-bezier(.16, 1, .3, 1); }
+.game-card { position: absolute; top: 50%; right: clamp(1rem, 3vw, 3rem); display: flex; flex-direction: column; width: min(26.5rem, 38vw); max-height: calc(100dvh - 10.5rem); padding: 1.5rem; translate: 0 -46%; }
+.game-card-text { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(142 226 244 / .4) transparent; user-select: text; -webkit-user-select: text; }
+.game-card h2, .game-invite h2 { padding-right: 2.2rem; font-size: 1.55rem; font-weight: 700; line-height: 1.18; letter-spacing: -.025em; text-wrap: balance; }
+.game-sub { margin: .3rem 0 .9rem; color: var(--tone); font-size: .95rem; font-weight: 600; }
+.game-card-text p { color: #d8e2f1; }
+.game-card-text .game-sub { color: var(--tone); }
+.game-steps { display: grid; gap: .5rem; margin-top: 1rem; counter-reset: step; }
+.game-steps li { display: flex; align-items: center; gap: .65rem; color: #b4c1d6; font-weight: 600; counter-increment: step; transition: color 200ms ease; }
+.game-steps li::before { content: counter(step); display: grid; flex: none; place-items: center; width: 1.7rem; height: 1.7rem; border: 1px solid rgb(255 255 255 / .28); border-radius: 50%; font-size: .85rem; transition: background-color 200ms ease, color 200ms ease; }
+.game-steps li[data-on="true"] { color: #fff; }
+.game-steps li[data-on="true"]::before { border-color: transparent; background: var(--tone); color: #0b1424; }
+.game-result { animation: game-in 320ms cubic-bezier(.16, 1, .3, 1); }
+.game-card-text .game-impact { margin-bottom: .7rem; color: #fff; font-size: 1.12rem; font-weight: 700; line-height: 1.4; }
+.game-stack { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .9rem; }
+.game-stack li { padding: .2rem .65rem; border: 1px solid rgb(255 255 255 / .2); border-radius: 1rem; color: #dbe5f4; font-size: .84rem; }
+.game-actions { display: flex; flex: none; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; }
+.game-actions .game-icon { width: 2.9rem; padding: 0; }
+.game-small { flex: none; margin-top: .8rem; color: #a9b7cc; font-size: .8rem; }
+.game-close { position: absolute; top: .75rem; right: .75rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .7rem; color: #cdd8e8; }
+.game-close:hover { background: rgb(255 255 255 / .12); color: #fff; }
+.game-invite { position: relative; width: min(26rem, 100%); padding: 1.3rem 1.4rem; background: rgb(13 22 40 / .94); }
+.game-invite p { margin-top: .35rem; color: #d8e2f1; }
+
+/* Loading and failure */
+.game-message { position: absolute; inset: 0; display: grid; place-content: safe center; overflow-y: auto; justify-items: center; gap: .8rem; padding: 5rem 1.5rem 2rem; background: radial-gradient(circle at 50% 55%, rgb(255 107 53 / .16), transparent 45%), #050813; font-size: 1.05rem; text-align: center; }
+.game-message h2 { font-size: 1.6rem; font-weight: 700; }
+.game-message ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; max-width: 40rem; }
+.game-message li button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: .8rem; font-weight: 600; }
+
+/* Touch controls */
+.game-touch { display: none; }
+.game-stick { position: absolute; bottom: max(1.5rem, env(safe-area-inset-bottom)); left: 1.4rem; display: grid; place-items: center; width: 7.6rem; height: 7.6rem; border: 1px solid var(--line); border-radius: 50%; background: rgb(13 22 40 / .5); touch-action: none; }
+.game-stick span { width: 3.2rem; height: 3.2rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c5d2e8); box-shadow: 0 6px 18px rgb(0 0 0 / .45); pointer-events: none; }
+.game-boost, .game-fire { position: absolute; display: grid; place-items: center; border-radius: 50%; touch-action: none; }
+.game-fire { right: 1.3rem; bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + .9rem); width: 5.4rem; height: 5.4rem; background: #ff3b5c; color: #fff; }
+.game-boost { right: 7.2rem; bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + .2rem); width: 3.3rem; height: 3.3rem; border: 1px solid var(--line); background: var(--glass); color: #ffb38a; }
+.game-boost:active, .game-fire:active { transform: scale(.94); }
+@media (pointer: coarse) {
+  .game-touch:not([hidden]) { display: block; }
+  .game-help-keys { display: none; } .game-help-touch { display: inline; }
+  .game-bottom { bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 8.6rem); }
+}
+/* Phones held sideways: the shortcut fits between the stick and the button. */
+@media (pointer: coarse) and (orientation: landscape) { .game-bottom { inset-inline: 9.6rem 11rem; bottom: .8rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; } .game-help { flex-basis: 100%; padding: .3rem .8rem; font-size: .85rem; } }
+
+/* The countdown stays in the middle, so the left side has to stay short. The ticks on the map already count the planets. */
+@media (max-width: 1560px) { .game-count-planets, .game-score .game-word { display: none; } }
+@media (max-width: 1180px) { .game-map button { width: 2.25rem; } .game-score em { display: none; } }
+@media (max-width: 1320px) { .game-sound span { display: none; } .game-sound { width: 2.9rem; padding: 0; } .game-exit-more { display: none; } .game-count { gap: .8rem; } .game-count-planets, .game-word { display: none; } .game-mark { display: inline; margin: 0 0 .15rem .3rem; } }
+/* Small and upright: the map gets its own row, and the card sits at the bottom. */
+@media (max-width: 1023px) and (min-height: 521px), (max-width: 1023px) and (orientation: portrait) {
+  .game-top { grid-template-columns: 1fr auto; row-gap: .5rem; inset-inline: .65rem; }
+  .game-map { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
+  .game-map button { flex: 1; max-width: 3.4rem; }
+  .game-count { gap: .8rem; padding: 0 .85rem; font-size: .88rem; }
+  /* The ticks on the map already count the planets here. */
+  .game-count-planets, .game-word { display: none; } .game-mark { display: inline; margin: 0 0 .15rem .3rem; }
+  .game-news { top: 8rem; }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .game-card { top: auto; right: .65rem; bottom: max(.65rem, env(safe-area-inset-bottom)); left: .65rem; width: auto; max-height: 47dvh; padding: 1.1rem; translate: none; }
+  .game-card h2 { font-size: 1.3rem; }
+  .game-sub { margin-bottom: .6rem; font-size: .9rem; }
+  .game-card-text { font-size: .93rem; }
+  .game-steps { gap: .35rem; margin-top: .7rem; }
+  .game-actions { flex-wrap: nowrap; gap: .4rem; margin-top: .7rem; }
+  .game-actions :is(button, a) { flex: 1; padding-inline: .6rem; font-size: .9rem; }
+  .game-actions .game-icon { flex: none; }
+  .game-small { margin-top: .45rem; font-size: .75rem; }
+  .game-result .game-impact { font-size: 1.02rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .game-top { inset-block-start: .5rem; }
+  .game-card { top: 4rem; bottom: .5rem; width: min(23rem, 46vw); max-height: none; padding: .9rem 1rem; translate: none; font-size: .9rem; }
+  .game-card h2 { font-size: 1.15rem; }
+  .game-steps { gap: .25rem; margin-top: .5rem; } .game-actions { flex-wrap: nowrap; gap: .4rem; margin-top: .6rem; } .game-actions :is(button, a) { min-height: 2.75rem; padding-inline: .75rem; font-size: .88rem; } .game-actions .game-icon { width: 2.75rem; padding: 0; } .game-small { display: none; }
+}
+@media (max-width: 950px) and (max-height: 520px) and (orientation: landscape) {
+  .game-count-planets, .game-word { display: none; } .game-mark { display: inline; margin: 0 0 .15rem .2rem; }
+  .game-count { gap: .7rem; }
+  .game-news { top: 4rem; }
+  .game-battle { flex-wrap: nowrap; padding: .35rem .8rem; font-size: .85rem; }
+  .game-shield i { width: 5rem; }
+}
+@media (max-width: 760px) and (max-height: 520px) and (orientation: landscape), (max-width: 430px) { .game-life i { display: none; } }
+@media (max-width: 430px) { .game-exit-more { display: none; } .game-corner { gap: .35rem; } }
+@media (max-width: 720px) and (orientation: landscape) {
+  .game-exit-more, .game-actions :is(button, a):not(.game-icon) svg { display: none; }
+  .game-map button { width: 2.4rem; }
+}
+@media (max-width: 620px) and (orientation: landscape) {
+  .game-top { inset-inline: .5rem; gap: .4rem; }
+  .game-help { display: none; } /* no room; Next planet explains itself */
+  .game-card { width: 51vw; right: .5rem; }
+  .game-actions :is(button, a):not(.game-icon) { padding-inline: .5rem; font-size: .82rem; }
+  .game-count, .game-exit { padding: 0 .7rem; font-size: .82rem; }
+}
+/* The narrowest and shortest phones */
+@media (max-width: 379px) {
+  .game-exit-more, .game-actions :is(button, a):not(.game-icon) svg { display: none; }
+  .game-count { gap: .6rem; padding: 0 .7rem; font-size: .82rem; }
+}
+@media (max-height: 700px) and (orientation: portrait) and (pointer: coarse) {
+  .game-stick { bottom: max(1rem, env(safe-area-inset-bottom)); width: 6.4rem; height: 6.4rem; }
+  .game-fire { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + .4rem); }
+  .game-boost { bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .game-bottom { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 6.9rem); gap: .4rem; }
+  .game-help { font-size: .85rem; }
+}
+/* A long score still leaves room for Exit. */
+@media (max-width: 380px), (max-width: 760px) and (max-height: 520px) and (orientation: landscape) { .game-score em, .game-count .game-mark { display: none; } .game-count { gap: .55rem; padding: 0 .65rem; } .game-life em { min-width: 0; } }
+@media (max-width: 430px), (max-width: 899px) and (orientation: landscape) { .game-exit { width: 2.9rem; padding: 0; } .game-exit > span { display: none; } }
+@media (max-width: 950px) and (max-height: 520px) and (orientation: landscape) { .game-map button { width: 2rem; } .game-wait { width: 2.8rem; margin-inline: .1rem; } .game-wait span { position: absolute; clip-path: inset(50%); } .game-exit { width: 2.9rem; padding: 0; } .game-exit > span { display: none; } }
+@media (max-width: 760px) and (max-height: 520px) and (orientation: landscape) { .game-map button { width: 1.8rem; } }
+@media (max-width: 379px) { .game-wait { width: 3.9rem; margin-inline: .1rem; } }
+@media (max-width: 620px) and (max-height: 520px) and (orientation: landscape) { .game-wait { width: 2.3rem; } .game-map button { width: 1.5rem; } .game-corner { gap: .35rem; } }
+@media (min-width: 861px) { .game-invite { justify-self: end; } }
+@media (prefers-reduced-motion: reduce) { .game-card, .game-invite, .game-note p, .game-result, .game-battle, .game-arrow svg, .game-over, .game-over section, .game-life em, .game-hurt, .game-score em, .game-map i { animation: none !important; } }

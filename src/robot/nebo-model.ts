@@ -6,6 +6,7 @@ import {
   PMREMGenerator, RingGeometry, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer, type Material,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { roundBox } from "@/robot/round-box";
 import { drawFace, FACE_HEIGHT, FACE_WIDTH, type Mood } from "@/robot/nebo-face";
 
 export type Gesture = "rest" | "wave" | "point" | "talk" | "cheer" | "dance" | "hug";
@@ -33,7 +34,7 @@ const ease = (from: number, to: number, speed: number, dt: number) => from + (to
 
 /** Half width of the body at height `y`, from its rounded tip to its shoulders. */
 const BODY: Array<[number, number]> = [[0, -1.02], [0.2, -0.99], [0.4, -0.86], [0.55, -0.62], [0.67, -0.3], [0.76, 0.04], [0.77, 0.24], [0.68, 0.42], [0.5, 0.53], [0.3, 0.57], [0, 0.58]];
-function bodyRadius(y: number): number {
+export function bodyRadius(y: number): number {
   const above = BODY.findIndex((point) => point[1] >= y);
   if (above <= 0) return 0;
   const [r0, y0] = BODY[above - 1];
@@ -75,27 +76,8 @@ function texture(width: number, height: number, paint: (pen: CanvasRenderingCont
   return { pen, map: new CanvasTexture(sheet) };
 }
 
-export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setSize(pixels, pixels, false);
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(26, 1, 0.1, 30);
-  camera.position.set(0, -0.13, 10.1);
-  const pmrem = new PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const environment = pmrem.fromScene(room, 0.04);
-  scene.environment = environment.texture;
-  scene.environmentIntensity = 0.34;
-  const light = (color: string, power: number, x: number, y: number, z: number) => {
-    const item = new DirectionalLight(color, power);
-    item.position.set(x, y, z);
-    scene.add(item);
-  };
-  scene.add(new HemisphereLight("#ffffff", "#5b6b8c", 0.75)); // cool slate from below
-  light("#fff6ee", 1.35, 2.5, 4, 5);
-  light(ORANGE, 2.8, -4, -1.5, -1.5);
-  light("#8ee2f4", 2, 4, 1, -3);
-
+/** Nebo's body without a scene of its own, so that the page and the game can share it. */
+export function createFigure() {
   const shell = new MeshPhysicalMaterial({ color: "#eef1f7", roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.25 });
   const dark = new MeshStandardMaterial({ color: "#1a2030", roughness: 0.5, metalness: 0.35 });
   const orange = new MeshStandardMaterial({ color: ORANGE, roughness: 0.42 });
@@ -111,7 +93,6 @@ export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
   const line = (parent: Group, points: Vector3[], width = 0.02) => add(parent, new TubeGeometry(new CatmullRomCurve3(points), 24, width, 8), seam);
 
   const robot = new Group();
-  scene.add(robot);
 
   /* Head: a round helmet with a wide glass face. */
   const head = new Group();
@@ -123,8 +104,8 @@ export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
     pen.fillRect(0, 0, 512, 224);
     pen.fillStyle = "#fff";
     pen.beginPath();
-    pen.roundRect(4, 34, 504, 156, 44);
-    pen.roundRect(52, 6, 408, 212, 58);
+    roundBox(pen, 4, 34, 504, 156, 44);
+    roundBox(pen, 52, 6, 408, 212, 58);
     pen.fill();
   }).map;
   textures.push(visor);
@@ -222,8 +203,14 @@ export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
   let moonAngle = 0;
 
   return {
-    /** Advances the character by `dt` seconds and draws it. `still` keeps the pose but stops bobbing and blinking. */
-    draw(pose: Pose, dt: number, still = false) {
+    robot,
+    head,
+    /** Parts the game changes when Nebo puts on the jetpack. */
+    body,
+    ring,
+    flame,
+    /** Advances the character by `dt` seconds. `still` keeps the pose but stops bobbing and blinking. */
+    animate(pose: Pose, dt: number, still = false) {
       if (!still) {
         time += dt;
         nextBlink -= dt;
@@ -289,15 +276,50 @@ export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
         item.arm.position.z = ease(item.arm.position.z, pose.gesture === "hug" ? 0.62 : 0.12, 8, dt);
         item.arm.rotation.z = item.turn;
       }
-      renderer.render(scene, camera);
     },
     dispose() {
-      scene.traverse((item) => {
+      robot.traverse((item) => {
         if (!(item instanceof Mesh)) return;
         item.geometry.dispose();
         (item.material as Material).dispose();
       });
       textures.forEach((item) => item.dispose());
+    },
+  };
+}
+
+/** Nebo on a small canvas of its own, for the page. */
+export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
+  renderer.setSize(pixels, pixels, false);
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(26, 1, 0.1, 30);
+  camera.position.set(0, -0.13, 10.1);
+  const pmrem = new PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.34;
+  const light = (color: string, power: number, x: number, y: number, z: number) => {
+    const item = new DirectionalLight(color, power);
+    item.position.set(x, y, z);
+    scene.add(item);
+  };
+  scene.add(new HemisphereLight("#ffffff", "#5b6b8c", 0.75)); // cool slate from below
+  light("#fff6ee", 1.35, 2.5, 4, 5);
+  light(ORANGE, 2.8, -4, -1.5, -1.5);
+  light("#8ee2f4", 2, 4, 1, -3);
+  const figure = createFigure();
+  scene.add(figure.robot);
+
+  return {
+    /** Advances the character by `dt` seconds and draws it. */
+    draw(pose: Pose, dt: number, still = false) {
+      figure.animate(pose, dt, still);
+      renderer.render(scene, camera);
+    },
+    dispose() {
+      figure.dispose();
       environment.dispose();
       room.dispose();
       pmrem.dispose();
@@ -306,4 +328,5 @@ export function createNebo(canvas: HTMLCanvasElement, pixels: number) {
   };
 }
 
+export type Figure = ReturnType<typeof createFigure>;
 export type NeboModel = ReturnType<typeof createNebo>;

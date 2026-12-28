@@ -251,6 +251,10 @@ export function Nebo({ guide }: { guide: Guide }) {
 
     const tick = (now: number) => {
       frame = window.requestAnimationFrame(tick);
+      if (document.documentElement.dataset.playing) { // the game is open on top of the page
+        before = now;
+        return;
+      }
       const seconds = now / 1000;
       const { open: isOpen, last: message, resting: isResting, remark: saying } = live.current;
       const width = document.documentElement.clientWidth;
@@ -539,7 +543,7 @@ export function Nebo({ guide }: { guide: Guide }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.documentElement.dataset.playing) return; // the game has its own Escape
       close();
       if (hasMouse()) input.current?.focus({ preventScroll: true });
     };

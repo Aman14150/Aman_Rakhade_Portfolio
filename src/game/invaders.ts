@@ -1,0 +1,441 @@
+// The invaders: what they look like, how they move, and the attack on one planet at a time.
+import {
+  BoxGeometry, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry,
+  Sprite, SpriteMaterial, AdditiveBlending, type Texture, TorusGeometry, Vector3,
+} from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { CALM_S, harmOf, healthOf, kinds, pointsFor, touchOf, waveOf, type Kind } from "@/game/battle";
+import type { Effects } from "@/game/effects";
+import { paintTag } from "@/game/paint";
+import type { Planet } from "@/game/planets";
+import { comboPitch, type Play, type SoundName } from "@/game/sound";
+import { targetsOf, threatOf } from "@/game/threats";
+
+/** What the screen shows about an attack. */
+export type Battle = { planet: number; round: number; wave: Kind[]; left: number; shield: number; near: boolean; side: "left" | "right" | null };
+export type Won = { planet: number; round: number; shield: number; bonus: number; boss: boolean };
+/** Kept while the page is open, so the game can be closed and opened again. */
+export type Tally = { round: number; score: number };
+
+const ARRIVE_S = 3.2;
+const COMBO_S = 3.5;
+/** Their shots are slow enough to dodge. */
+const SHOT_SPEED = 12;
+const SHOT_HIT = 1;
+/** How far from the planet's surface they circle: in front of its machine. */
+const CIRCLE = 7;
+const SICK = new Color("#7d2036");
+const WHITE = new Color("#ffffff");
+const looks: Record<Kind, { glow: string; size: number }> = {
+  virus: { glow: "#ff4d6d", size: 1 },
+  bot: { glow: "#ff3b4f", size: 1.15 },
+  alien: { glow: "#9cf06a", size: 1.25 },
+  mothership: { glow: "#b48cff", size: 2.5 },
+};
+
+/* ---------- Shapes. Each kind is one mesh with its colours painted on the corners. They look towards +z. ---------- */
+const part = (shape: BufferGeometry, color: string, x = 0, y = 0, z = 0) => {
+  const flat = shape.index ? shape.toNonIndexed() : shape;
+  if (flat !== shape) shape.dispose();
+  flat.deleteAttribute("uv");
+  flat.translate(x, y, z);
+  const { r, g, b } = new Color(color);
+  flat.setAttribute("color", new Float32BufferAttribute(Array.from({ length: flat.getAttribute("position").count }, () => [r, g, b]).flat(), 3));
+  return flat;
+};
+const join = (parts: BufferGeometry[]) => {
+  const whole = mergeGeometries(parts);
+  for (const item of parts) item.dispose();
+  return whole;
+};
+const ball = (radius: number) => new SphereGeometry(radius, 22, 16);
+
+function virusShape() {
+  const parts = [part(ball(0.72), "#e8305a")];
+  const up = new Vector3(0, 1, 0);
+  const corners = new IcosahedronGeometry(1, 0).getAttribute("position");
+  const seen = new Set<string>();
+  for (let index = 0; index < corners.count; index += 1) {
+    const way = new Vector3().fromBufferAttribute(corners, index);
+    const key = way.toArray().map((value) => value.toFixed(2)).join();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const turn = new Quaternion().setFromUnitVectors(up, way);
+    parts.push(part(new CylinderGeometry(0.07, 0.12, 0.4, 8).translate(0, 0.86, 0).applyQuaternion(turn), "#b81d47"));
+    parts.push(part(ball(0.17).translate(0, 1.1, 0).applyQuaternion(turn), "#ff9db0"));
+  }
+  for (const side of [-1, 1]) {
+    parts.push(part(ball(0.21), "#ffffff", side * 0.27, 0.12, 0.62), part(ball(0.1), "#1a0710", side * 0.24, 0.1, 0.8));
+    parts.push(part(new BoxGeometry(0.42, 0.1, 0.12).rotateZ(side * 0.5), "#4a0a1e", side * 0.28, 0.36, 0.74));
+  }
+  parts.push(part(new TorusGeometry(0.19, 0.045, 8, 16, Math.PI), "#4a0a1e", 0, -0.34, 0.66));
+  return join(parts);
+}
+
+/** A beetle: a split shell with spots, six legs and feelers. */
+function bugShape() {
+  const parts = [
+    part(ball(0.78).scale(0.92, 0.72, 0.8), "#d9402e"),
+    part(new BoxGeometry(0.05, 0.9, 0.5), "#2b0d0a", 0, 0.16, 0.36),
+    part(ball(0.44).scale(1.1, 0.8, 0.9), "#2b1512", 0, -0.42, 0.42),
+    part(new TorusGeometry(0.16, 0.04, 8, 16, Math.PI), "#ff9d6b", 0, -0.66, 0.76),
+  ];
+  for (const side of [-1, 1]) {
+    for (const [x, y, size] of [[0.36, 0.2, 0.15], [0.3, -0.1, 0.1], [0.2, 0.44, 0.09]]) parts.push(part(ball(size).scale(1, 1, 0.4), "#2b0d0a", side * x, y, 0.62 - x * 0.35));
+    parts.push(part(ball(0.17), "#ffffff", side * 0.22, -0.4, 0.72), part(ball(0.08), "#1a0707", side * 0.2, -0.42, 0.86));
+    parts.push(part(new BoxGeometry(0.32, 0.08, 0.1).rotateZ(side * 0.5), "#120505", side * 0.23, -0.22, 0.84));
+    parts.push(part(new CylinderGeometry(0.025, 0.035, 0.5, 6).rotateZ(side * -0.6), "#2b1512", side * 0.3, -0.02, 0.62).translate(side * 0.1, 0.72, -0.2), part(ball(0.07), "#ff9d6b", side * 0.56, 0.93, 0.42));
+    for (const step of [-1, 0, 1]) {
+      parts.push(part(new CylinderGeometry(0.05, 0.06, 0.5, 8).rotateZ(Math.PI / 2 + side * step * 0.35), "#2b1512", side * 0.86, step * 0.34, 0));
+      parts.push(part(new CylinderGeometry(0.03, 0.05, 0.44, 8).rotateZ(side * 0.35), "#2b1512", side * 1.14, step * 0.42 - 0.2, 0));
+    }
+  }
+  return join(parts);
+}
+
+/** Nebo's bad twin: dark, with horns and a red eye. */
+function botShape() {
+  const parts = [
+    part(new BoxGeometry(1.5, 1.05, 1.1), "#39415c", 0, 0.45, 0),
+    part(new BoxGeometry(1.26, 0.56, 0.1), "#0b0d18", 0, 0.47, 0.54),
+    part(new CapsuleGeometry(0.46, 0.5, 6, 18), "#2a3047", 0, -0.62, 0),
+    part(ball(0.17), "#ff3b4f", 0, -0.5, 0.42),
+    part(new ConeGeometry(0.3, 0.6, 16).rotateX(Math.PI), "#8a5bff", 0, -1.45, 0),
+  ];
+  for (const side of [-1, 1]) {
+    parts.push(part(new BoxGeometry(0.4, 0.14, 0.08).rotateZ(side * 0.42), "#ff3b4f", side * 0.3, 0.5, 0.6));
+    parts.push(part(new ConeGeometry(0.17, 0.6, 14).rotateZ(side * -0.5), "#8a5bff", side * 0.62, 1.2, 0));
+    parts.push(part(new CapsuleGeometry(0.15, 0.5, 4, 12).rotateX(-1.1), "#39415c", side * 0.7, -0.5, 0.25));
+    parts.push(part(ball(0.21), "#8a5bff", side * 0.7, -0.38, 0.62));
+  }
+  return join(parts);
+}
+
+function alienShape(lights: number) {
+  const parts = [
+    part(ball(1.5).scale(1, 0.24, 1), "#6a56d6"),
+    part(new TorusGeometry(1.46, 0.09, 10, 44).rotateX(Math.PI / 2), "#cbbcff"),
+    part(new CylinderGeometry(0.72, 0.9, 0.22, 28), "#3c2f8a", 0, 0.32, 0),
+    part(new CylinderGeometry(0.6, 0.34, 0.24, 24), "#3c2f8a", 0, -0.38, 0),
+    // The pilot
+    part(ball(0.52).scale(1, 1.12, 0.95), "#9cf06a", 0, 0.92, 0),
+  ];
+  for (const side of [-1, 1]) {
+    parts.push(part(ball(0.19).scale(0.8, 1.25, 0.6).rotateZ(side * -0.45), "#0b1408", side * 0.21, 0.98, 0.42));
+    parts.push(part(ball(0.05), "#ffffff", side * 0.17, 1.08, 0.54));
+    parts.push(part(new CylinderGeometry(0.03, 0.03, 0.4, 6).rotateZ(side * -0.4), "#9cf06a", side * 0.28, 1.6, 0), part(ball(0.09), "#ffd36b", side * 0.36, 1.8, 0));
+  }
+  parts.push(part(new BoxGeometry(0.2, 0.04, 0.05), "#0b1408", 0, 0.68, 0.49));
+  for (let index = 0; index < lights; index += 1) {
+    const angle = (index / lights) * Math.PI * 2;
+    parts.push(part(ball(0.1), index % 2 ? "#ffd36b" : "#ff6b8a", Math.sin(angle) * 1.24, -0.16, Math.cos(angle) * 1.24));
+  }
+  return join(parts);
+}
+
+type Foe = { kind: Kind; body: Group; mesh: Mesh<BufferGeometry, MeshStandardMaterial>; halo: Sprite; tag: Sprite; at: Vector3; health: number; age: number; spread: number; lift: number; phase: number; hit: number; fires: number; aims: number };
+type Shot = { ball: Group; way: Vector3; left: number; hurt: number };
+
+type Options = {
+  worlds: Array<{ planet: Planet; ball: Mesh<BufferGeometry, MeshStandardMaterial> }>;
+  effects: Effects;
+  glow: Texture;
+  tally: Tally;
+  calm: boolean;
+  onBattle: (battle: Battle | null) => void;
+  /** Whole seconds until the next attack, or null while one is going on. */
+  onWait: (seconds: number | null) => void;
+  onScore: (score: number, combo: number) => void;
+  onWon: (won: Won) => void;
+  /** True inside a planet or a machine, which stop shots. */
+  solid: (at: Vector3) => boolean;
+  /** Nebo was hit by a shot. */
+  onHurt: (hurt: number) => void;
+  /** Nebo flew into an invader. `away` is the way back out. */
+  onTouch: (hurt: number, away: Vector3) => void;
+  /** Plays a sound at a place in the world. */
+  hear: (name: SoundName, at: Vector3, how?: Play) => void;
+};
+
+const shortest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, onWait, onScore, onWon, onHurt, onTouch, hear, solid }: Options) {
+  const group = new Group();
+  const shapes = new Map<Kind | "bug", BufferGeometry>();
+  const shapeOf = (kind: Kind | "bug") => {
+    if (!shapes.has(kind)) shapes.set(kind, kind === "virus" ? virusShape() : kind === "bug" ? bugShape() : kind === "bot" ? botShape() : alienShape(kind === "alien" ? 10 : 18));
+    return shapes.get(kind)!;
+  };
+  let foes: Foe[] = [];
+  let wave: Kind[] = [];
+  let planet: number | null = null;
+  let last = -1;
+  let wait = CALM_S;
+  let waitShown: number | null = null;
+  let shield = 100;
+  let front = 0; // the side of the planet they fight on: always the side Nebo is on
+  let combo = 0;
+  let comboLeft = 0;
+  let shown: string | null = null;
+  const sick = worlds.map(() => 0);
+  const tags = new Map<string, Texture>();
+  const focus = new Vector3(); // the middle of the attackers, or the planet while they are still on their way
+  let narrow = 1; // on an upright phone they stay closer together, so they fit on the screen
+  let fighting = false; // Nebo is close, and looks the right way
+
+  /* Their shots at Nebo: glowing balls */
+  const shotShape = new SphereGeometry(0.17, 14, 10);
+  const shotCore = new MeshBasicMaterial({ color: new Color("#ff8fa3").multiplyScalar(2.6) });
+  const shotGlow = new SpriteMaterial({ map: glow, color: "#ff2f55", transparent: true, blending: AdditiveBlending, depthWrite: false });
+  const shots: Shot[] = Array.from({ length: 20 }, () => {
+    const ball = new Group();
+    const halo = new Sprite(shotGlow);
+    halo.scale.setScalar(1.7);
+    ball.add(new Mesh(shotShape, shotCore), halo);
+    ball.visible = false;
+    group.add(ball);
+    return { ball, way: new Vector3(), left: 0, hurt: 0 };
+  });
+  const shootAt = (foe: Foe, nebo: Vector3, speed: Vector3) => {
+    const shot = shots.find((item) => item.left <= 0);
+    if (!shot) return;
+    const flight = foe.at.distanceTo(nebo) / SHOT_SPEED;
+    // They aim at where Nebo is going, but not very well.
+    const aim = nebo.clone().addScaledVector(speed, flight * 0.45).add(new Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).multiplyScalar(2.4));
+    shot.ball.position.copy(foe.at);
+    shot.way.copy(aim).sub(foe.at).setLength(SHOT_SPEED);
+    shot.left = 3.5;
+    shot.hurt = kinds[foe.kind].hurt;
+    effects.flash(foe.at, "#ff2f55", 2.4);
+    hear("enemyShot", foe.at, { pitch: foe.kind === "mothership" ? 0.6 : 1 });
+  };
+  const moveShots = (dt: number, nebo: Vector3) => {
+    for (const shot of shots) {
+      if (shot.left <= 0) continue;
+      shot.left -= dt;
+      shot.ball.position.addScaledVector(shot.way, dt);
+      if (solid(shot.ball.position)) {
+        shot.left = 0;
+        effects.flash(shot.ball.position, "#ff2f55", 2);
+      } else if (shot.ball.position.distanceTo(nebo) < SHOT_HIT) {
+        shot.left = 0;
+        onHurt(shot.hurt);
+      }
+      shot.ball.visible = shot.left > 0;
+    }
+  };
+
+  const gap = new Vector3();
+  /** Wide and flat for the ships, round for the others. */
+  const checkTouch = (foe: Foe, nebo: Vector3) => {
+    const { size } = looks[foe.kind];
+    const flat = foe.kind === "alien" || foe.kind === "mothership";
+    gap.copy(nebo).sub(foe.at);
+    if (Math.abs(gap.y) > 0.8 + size * (flat ? 0.7 : 0.9) || Math.hypot(gap.x, gap.z) > 0.7 + size * (flat ? 1.4 : 0.9)) return;
+    onTouch(touchOf(foe.kind), gap.setY(0).normalize());
+  };
+
+  const tell = (near: boolean, side: Battle["side"]) => {
+    fighting = planet !== null && near && side === null;
+    const next: Battle | null = planet === null ? null : { planet, round: tally.round, wave, left: foes.length, shield: Math.ceil(shield / 4) * 4, near, side };
+    const key = next ? `${next.round} ${next.left} ${next.shield} ${near} ${side}` : "";
+    if (key === shown) return;
+    shown = key;
+    onBattle(next);
+  };
+  const tellWait = () => {
+    const next = planet === null ? Math.max(1, Math.ceil(wait)) : null;
+    if (next !== waitShown) onWait((waitShown = next));
+  };
+  const centre = (index: number) => worlds[index].ball.getWorldPosition(new Vector3());
+
+  const begin = (nebo: Vector3, yaw: number, busy: number | null) => {
+    // Somewhere ahead of Nebo, so there is something to see at once.
+    const ahead = nebo.clone().add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(26));
+    const threat = threatOf(tally.round);
+    const able = targetsOf(threat).filter((index) => index !== last && index !== busy);
+    planet = (able.length ? able : targetsOf(threat))
+      .sort((a, b) => centre(a).distanceTo(ahead) - centre(b).distanceTo(ahead))[0];
+    last = planet;
+    shield = 100;
+    wave = waveOf(tally.round);
+    const middle = centre(planet);
+    front = Math.atan2(nebo.x - middle.x, nebo.z - middle.z);
+    hear(wave.includes("mothership") ? "bossAlarm" : "alarm", nebo);
+    foes = wave.map((kind, index) => {
+      const boss = kind === "mothership";
+      const body = new Group();
+      const mesh = new Mesh(shapeOf(kind === "virus" ? threat.look : kind), new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.15, emissive: looks[kind].glow, emissiveIntensity: 0.12 }));
+      const halo = new Sprite(new SpriteMaterial({ map: glow, color: looks[kind].glow, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false }));
+      halo.scale.setScalar(4.6);
+      mesh.castShadow = mesh.receiveShadow = true;
+      // Every message is shown only once. The banner already names the mothership's threat.
+      const text = boss ? undefined : threat.tags[index];
+      if (text && !tags.has(text)) tags.set(text, paintTag(text, looks[kind].glow));
+      const tag = new Sprite(new SpriteMaterial({ map: text ? tags.get(text)! : null, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+      // The same size above everyone, small or big.
+      const high = 1.5 / looks[kind].size;
+      tag.scale.set(high * 0.5 * 4.8, high * 0.5, 1);
+      tag.position.y = 1.55 + high * 0.2;
+      tag.visible = text !== undefined;
+      body.add(mesh, halo, tag);
+      body.visible = false;
+      group.add(body);
+      const slot = wave.length === 1 ? 0 : (index / (wave.length - 1)) * 2 - 1;
+      return {
+        kind, body, mesh, halo, tag, at: new Vector3(), health: healthOf(kind, tally.round), age: -index * 0.65, hit: 0, phase: index * 1.9, fires: 1 + index * 0.4, aims: 0.8 + index * 0.55,
+        spread: boss ? 0 : slot * 0.62, // The lowest ones are at Nebo's own height, so there is something to keep away from.
+        lift: boss ? 0.9 : -0.9 + (index % 3) * 1.6,
+      };
+    });
+  };
+
+  const remove = (foe: Foe) => {
+    group.remove(foe.body);
+    foe.mesh.material.dispose();
+    foe.halo.material.dispose();
+    foe.tag.material.dispose();
+    foes = foes.filter((item) => item !== foe);
+  };
+
+  const clear = () => {
+    for (const shot of shots) {
+      shot.left = 0;
+      shot.ball.visible = false;
+    }
+  };
+
+  return {
+    group,
+    /** Sends everyone away and starts again from the first attack. */
+    reset() {
+      for (const foe of [...foes]) remove(foe);
+      clear();
+      planet = null;
+      wait = CALM_S;
+      combo = comboLeft = 0;
+      Object.assign(tally, { round: 0, score: 0 });
+      tell(false, null);
+      onScore(0, 0);
+    },
+    /** The planet being attacked, if any. */
+    planet: () => planet,
+    /** Where the arrow should lead. */
+    focus,
+    /** True when Nebo can fight, so nothing has to point the way any more. */
+    fighting: () => fighting,
+    /** What is attacking, or null when all is quiet. */
+    threat: () => (planet === null ? null : threatOf(tally.round)),
+    foes: () => foes.filter((foe) => foe.age > 0.4),
+    sizeOf: (foe: Foe) => looks[foe.kind].size,
+    /** Leaves time to breathe after a visit to a planet. */
+    rest(seconds: number) { if (planet === null) wait = Math.max(wait, seconds); },
+    hit(foe: Foe, power: number) {
+      foe.health -= power;
+      foe.hit = 1;
+      const { glow: color, size } = looks[foe.kind];
+      if (foe.health > 0) {
+        effects.burst(foe.at, color, 7, 5);
+        hear("hit", foe.at);
+        return;
+      }
+      combo = comboLeft > 0 ? combo + 1 : 1;
+      comboLeft = COMBO_S;
+      const points = pointsFor(foe.kind, combo);
+      tally.score += points;
+      effects.burst(foe.at, color, calm ? 14 : 26 + size * 14, 9 + size * 3);
+      effects.points(foe.at.clone().add(new Vector3(0, size, 0)), `+${points}`, 1.1 + size * 0.35);
+      onScore(tally.score, combo);
+      hear(foe.kind === "mothership" ? "boom" : "pop", foe.at, { pitch: 1.25 / size });
+      hear("points", foe.at, { pitch: comboPitch(combo) });
+      remove(foe);
+      if (foes.length || planet === null) return;
+      const bonus = Math.round(shield);
+      tally.score += bonus;
+      const won = { planet, round: tally.round, shield: Math.round(shield), bonus, boss: wave.includes("mothership") };
+      tally.round += 1;
+      wait = CALM_S;
+      planet = null;
+      clear();
+      tell(false, null);
+      onScore(tally.score, combo);
+      onWon(won);
+    },
+    /** `sight` is half the width of the view, as an angle. `awake` is false until the visitor starts to fly, and while they are reading about a project: then everything waits. */
+    update(dt: number, nebo: Vector3, speed: Vector3, yaw: number, eye: Vector3, awake: boolean, busy: number | null, sight: number) {
+      narrow = Math.min(1, Math.max(0.45, sight / 0.7));
+      group.visible = awake;
+      worlds.forEach(({ ball: globe }, index) => {
+        const want = index === planet ? 1 - shield / 100 : 0;
+        if (Math.abs(sick[index] - want) < 0.002 && want === 0 && sick[index] === 0) return;
+        sick[index] = Math.abs(sick[index] - want) < 0.002 ? want : sick[index] + (want - sick[index]) * Math.min(1, dt * 2.5);
+        globe.material.color.copy(WHITE).lerp(SICK, sick[index] * 0.92);
+      });
+      if (!awake) return;
+      if (comboLeft > 0 && (comboLeft -= dt) <= 0) {
+        combo = 0;
+        onScore(tally.score, 0);
+      }
+      if (planet === null) {
+        wait -= dt;
+        if (wait <= 0) begin(nebo, yaw, busy);
+        tellWait();
+        return;
+      }
+      const { radius } = worlds[planet].planet;
+      const middle = centre(planet);
+      front += shortest(Math.atan2(nebo.x - middle.x, nebo.z - middle.z) - front) * Math.min(1, dt * 1.1);
+      const near = Math.hypot(middle.x - nebo.x, middle.z - nebo.z) < radius + 34;
+      let there = 0;
+      for (const foe of foes) {
+        foe.age += dt;
+        if (foe.age <= 0) foe.at.copy(middle);
+        foe.body.visible = foe.age > 0;
+        if (foe.age <= 0) continue;
+        const pace = calm ? 0.25 : 1;
+        const clock = foe.age * pace + foe.phase;
+        const angle = front + foe.spread * narrow + Math.sin(clock * 0.75) * 0.24;
+        const come = Math.min(1, foe.age / ARRIVE_S);
+        const far = (1 - come) ** 3;
+        const out = radius + CIRCLE + far * 42 + Math.sin(clock * 0.9) * 0.7;
+        foe.at.set(middle.x + Math.sin(angle) * out, middle.y - 1.2 + foe.lift + far * 20 + Math.sin(clock * 1.5) * 0.6, middle.z + Math.cos(angle) * out);
+        foe.hit = Math.max(0, foe.hit - dt * 5);
+        foe.body.position.copy(foe.at);
+        foe.body.lookAt(eye);
+        foe.body.scale.setScalar(looks[foe.kind].size * Math.min(1, foe.age * 2.5) * (1 + foe.hit * 0.14));
+        if (!calm) foe.mesh.rotation.z = Math.sin(clock * 2.1) * 0.16;
+        foe.mesh.material.emissive.set(looks[foe.kind].glow).lerp(WHITE, foe.hit);
+        foe.mesh.material.emissiveIntensity = 0.12 + foe.hit * 0.75;
+        if (come < 1) continue;
+        checkTouch(foe, nebo);
+        there += 1;
+        if (near && (foe.aims -= dt) <= 0) {
+          foe.aims = (foe.kind === "mothership" ? 1.1 : 2.3) + Math.random() * 1.2;
+          shootAt(foe, nebo, speed);
+        }
+        foe.fires -= dt;
+        if (foe.fires > 0) continue;
+        foe.fires = 1.7 + (foe.phase % 1);
+        const aim = foe.at.clone().sub(middle).setLength(radius).add(middle);
+        effects.beam(foe.at, aim, "#ff2f4a", foe.kind === "mothership" ? 2.6 : 1.1, 0.4);
+        effects.flash(aim, "#ff2f4a", 2.6);
+        hear("enemyBeam", foe.at);
+      }
+      if (there) shield = Math.max(0, shield - harmOf(foes.map((foe) => foe.kind)) * dt * (there / foes.length));
+      if (there && near) {
+        focus.set(0, 0, 0);
+        for (const foe of foes) focus.addScaledVector(foe.at, 1 / foes.length);
+      } else focus.copy(middle);
+      const turn = shortest(Math.atan2(focus.x - nebo.x, focus.z - nebo.z) - yaw);
+      moveShots(dt, nebo);
+      if (planet !== null) tell(near, Math.abs(turn) < Math.min(0.75, sight * 0.8) ? null : turn > 0 ? "left" : "right");
+    },
+    dispose() {
+      for (const shape of shapes.values()) shape.dispose();
+      for (const map of tags.values()) map.dispose();
+      shotShape.dispose();
+      shotCore.dispose();
+      shotGlow.dispose();
+    },
+  };
+}
