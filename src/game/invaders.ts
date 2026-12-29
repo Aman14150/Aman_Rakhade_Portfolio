@@ -25,6 +25,8 @@ const LEAVE_S = 1.6;
 const HEADING = 2;
 /** Their shots can still be dodged. */
 const SHOT_SPEED = 12 * ENEMY_PACE;
+/** The whole attack sends at most one shot in this time; the attackers take turns. A shot costs 10%, so a crowd must not pile up. */
+const VOLLEY_S = 2.4 / ENEMY_PACE; // 1.6 seconds
 const SHOT_HIT = 0.85; // Nebo is a little smaller now
 /** How far from the planet's surface they circle: in front of its machine. */
 const CIRCLE = 7;
@@ -240,6 +242,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
   let narrow = 1; // on an upright phone they stay closer together, so they fit on the screen
   let fighting = false; // Nebo is close, and looks the right way
   let ignored = 0; // seconds the attack has been left alone
+  let volley = 0; // seconds until the next attacker may shoot at Nebo
   let lastGap = Infinity; // Nebo's distance to the attacked planet a frame ago
   let leaving: Array<{ foe: Foe; way: Vector3; time: number }> = [];
 
@@ -327,6 +330,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     last = planet;
     shield = 100;
     ignored = 0;
+    volley = 1.2;
     lastGap = Infinity;
     wave = waveOf(tally.round);
     const middle = centre(planet);
@@ -517,6 +521,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       if (near && fighting) ignored = 0; // close and facing them (`fighting` is from the last frame)
       else if (!heading && (ignored += dt) >= IGNORE_S) return giveUp(middle);
       let there = 0;
+      volley -= dt;
       for (const foe of foes) {
         foe.age += dt;
         if (foe.age <= 0) foe.at.copy(middle);
@@ -541,7 +546,8 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
         if (come < 1) continue;
         checkTouch(foe, nebo);
         there += 1;
-        if (near && (foe.aims -= dt) <= 0) {
+        if (near && (foe.aims -= dt) <= 0 && volley <= 0) {
+          volley = VOLLEY_S;
           foe.aims = ((foe.kind === "mothership" ? 1.5 : 2.3) + Math.random() * 1.2) / ENEMY_PACE;
           shootAt(foe, nebo, speed);
         }

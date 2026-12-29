@@ -9,7 +9,7 @@ export const HITS = 4;
 
 export const kinds: Record<Kind, { health: number; points: number; /** Shield lost each second, in percent. */ harm: number; /** Life Nebo loses when hit by a shot. */ hurt: number }> = {
   minion: { health: HITS, points: 20, harm: 1.3, hurt: 10 }, // owner's rule: a shot costs Nebo 10%
-  mothership: { health: 30, points: 300, harm: 3, hurt: 12 },
+  mothership: { health: 30, points: 300, harm: 3, hurt: 10 },
 };
 
 /** However many there are, a full shield lasts at least this many seconds. */
@@ -44,7 +44,7 @@ export const CALM_LEAST_S = 10;
 export const IGNORE_S = 20;
 
 /** Life Nebo loses by flying into an invader: more than a shot takes, so keeping a distance pays off. */
-export const touchOf = (kind: Kind) => Math.round(kinds[kind].hurt * 1.6);
+export const touchOf = (kind: Kind) => Math.round(kinds[kind].hurt * 1.2); // 12%: a little more than a shot
 
 /** Life lost by flying into an asteroid. Bigger ones hurt more. */
 export const crashOf = (size: number) => Math.round(Math.min(10, 3 + size * 4));
