@@ -353,9 +353,6 @@ export function PortfolioPage() {
     const nextOpen = !profileOpen;
     if (nextOpen) setProfileDesktop(window.matchMedia("(min-width: 1100px)").matches);
     setProfileOpen(nextOpen);
-    if (nextOpen && window.innerWidth < 1100) {
-      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-    }
   };
 
   useEffect(() => {

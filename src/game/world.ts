@@ -5,7 +5,7 @@ import {
   MeshPhysicalMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, Raycaster, Scene, Sprite, Texture, TorusGeometry, Vector2, Vector3, WebGLRenderer, type Material,
 } from "three";
 import { createFigure, type Pose } from "@/robot/nebo-model";
-import { CALM_LEAST_S, heal, laserOf, LIFE, SKILL_BACK_S } from "@/game/battle";
+import { CALM_LEAST_S, heal, laserOf, LIFE, ROCK_HITS, ROCK_POINTS, SKILL_BACK_S, wornOf } from "@/game/battle";
 import { createEffects } from "@/game/effects";
 import { createInvaders, type Battle, type Tally, type Won } from "@/game/invaders";
 import { createJetpack } from "@/game/jetpack";
@@ -18,7 +18,6 @@ import type { Play, Sound, SoundName } from "@/game/sound";
 import { createCrystals, createGlows, createPlanet, createRocks, createStars, createStreaks } from "@/game/space";
 import { createFittings, createMetal, createStation, STATION_WIDTH } from "@/game/station";
 import { createPainter, SUN } from "@/game/surface";
-import { defenceOf } from "@/game/threats";
 
 export type WorldEvents = {
   onDock: (planet: number | null) => void;
@@ -46,10 +45,9 @@ type Options = {
   canvas: HTMLCanvasElement;
   planetLabels: Array<HTMLElement | null>;
   skillLabels: Array<HTMLElement | null>;
-  /** Marks the invader that the laser is locked on to. */
-  lock: HTMLElement | null;
+  /** The sight: a small "+" while nothing is in it, and square corners round whatever the laser is locked on to. */
+  aim: HTMLElement | null;
   /** Points the way to the planet under attack. */
-  arrow: HTMLElement | null;
   visited: ReadonlySet<number>;
   found: ReadonlySet<number>;
   tally: Tally;
@@ -62,17 +60,18 @@ type Options = {
 const CRUISE = 16;
 const BOOST = 31;
 const AUTOPILOT = 27;
-const NEBO_SIZE = 0.5;
+/** Owner's size, on every screen: Nebo about 1.3 wide. */
+const NEBO_SIZE = 0.43;
 const DUST = 260;
 const DUST_BOX = 60;
 /** How far the laser reaches, and how close to the pointer an invader has to be to get locked on to. */
 const RANGE = 62;
 const LOCK_PX = 130;
-/** After this long without moving the mouse, the laser aims by itself. */
+/** After this long without moving the mouse, the sight goes back to the middle. */
 const MOUSE_S = 3;
+/** Turning, in radians for each pixel a finger drags across the screen. */
+const LOOK = 0.0055;
 const LASER = "#4fe3ff";
-/** The colour of a laser that hits twice as hard, thanks to the right skill. */
-const STRONG = "#ffc53d";
 const FLASH = new Color("#ffb38a");
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const shortest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -98,7 +97,7 @@ function startsPlain(renderer: WebGLRenderer) {
   return info !== null && /swiftshader|llvmpipe|software|basic render/i.test(String(context.getParameter(info.UNMASKED_RENDERER_WEBGL)));
 }
 
-export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, visited, found, tally, calm, sound, events }: Options) {
+export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, visited, found, tally, calm, sound, events }: Options) {
   const renderer = startRenderer(canvas);
   const scene = new Scene();
   scene.fog = new Fog("#050813", 95, 260);
@@ -144,7 +143,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
   const grit = painter.stone();
   const rocks = createRocks(small, grit);
   const meteors = createMeteors(small, grit, calm);
-  scene.add(sky, streaks.lines, rocks.group, meteors.mesh);
+  scene.add(sky, streaks.lines, rocks.group, meteors.mesh, meteors.shards);
 
   /* ---------- Planets and their machines ---------- */
   const wind = { value: 0 };
@@ -277,7 +276,8 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
   const velocity = new Vector3();
   let yaw = Math.PI; // the way Nebo flies; the page's Nebo looks towards +z
   let facing = Math.PI; // the way the body is turned
-  const controls = { turn: 0, thrust: 0, boost: false, fire: false };
+  /** `strafe` moves sideways without turning (the touch stick); `turn` turns, on the spot when nothing else is pressed. */
+  const controls = { turn: 0, thrust: 0, strafe: 0, boost: false, fire: false };
   let time = 0;
   let docked: number | null = null;
   let dockedAt = 0;
@@ -288,7 +288,13 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
   let moved = false;
   let beside: number | null = null;
   const pointer = { x: 0, y: 0, at: -9 };
-  let locked: ReturnType<typeof invaders.foes>[number] | null = null;
+  type Foe = ReturnType<typeof invaders.foes>[number];
+  /** Something the laser can lock on to: an attacker, or an asteroid when there is nobody to fight. */
+  type Mark = { at: Vector3; size: number; foe: Foe | null; rock: number };
+  let locked: Mark | null = null;
+  let lockedKey: unknown = null; // the attacker or rock last locked on to
+  let pulse = false; // replays the sight's zoom each time it locks on to something new
+  let wasBoosting = false;
   let shotWaiting = false; // so a quick tap always gives a shot
   let ready = 0; // when the laser can fire again
   let firedAt = -9;
@@ -314,7 +320,8 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
   const resize = () => {
     width = Math.max(1, canvas.parentElement?.clientWidth ?? window.innerWidth);
     height = Math.max(1, canvas.parentElement?.clientHeight ?? window.innerHeight);
-    renderer.setPixelRatio(clamp(window.devicePixelRatio, 1, 2) * detail);
+    // A project's machine and its words are read up close, so they always get the full resolution.
+    renderer.setPixelRatio(clamp(window.devicePixelRatio, 1, 2) * (docked === null ? detail : Math.max(detail, 1)));
     renderer.setSize(width, height, false);
     picture.resize();
     halos.resize(canvas.height);
@@ -332,7 +339,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
   };
   /** Nothing stays pressed when a project opens or the game ends. */
   const letGo = () => {
-    Object.assign(controls, { turn: 0, thrust: 0, boost: false, fire: false });
+    Object.assign(controls, { turn: 0, thrust: 0, strafe: 0, boost: false, fire: false });
     shotWaiting = false;
   };
   const leave = () => {
@@ -344,12 +351,14 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     velocity.set(0, 0, 9);
     safeUntil = time + 2.5; // invaders may be waiting outside
     docked = null;
+    resize();
     sound.play("leave");
     invaders.rest(CALM_LEAST_S);
     events.onDock(null);
   };
   const dock = (index: number) => {
     docked = index;
+    resize();
     dockedAt = time;
     letGo();
     step = 0;
@@ -367,10 +376,10 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
   };
 
   /** The visitor is really going somewhere, instead of floating, looking around or reading. */
-  const steering = () => docked === null && !down && target === null && (Math.abs(controls.thrust) > 0.05 || controls.boost || time < boostUntil);
+  const steering = () => docked === null && !down && target === null && (Math.abs(controls.thrust) > 0.05 || Math.abs(controls.strafe) > 0.05 || controls.boost || time < boostUntil);
 
   const fly = (dt: number) => {
-    const manual = !down && (Math.abs(controls.turn) > 0.05 || Math.abs(controls.thrust) > 0.05 || controls.boost);
+    const manual = !down && (Math.abs(controls.turn) > 0.05 || Math.abs(controls.thrust) > 0.05 || Math.abs(controls.strafe) > 0.05 || controls.boost);
     if (manual) {
       setTarget(null);
       if (!moved) events.onFly();
@@ -410,17 +419,27 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
       if (arrived && Math.abs(turn) < 0.08) setTarget(null);
     } else if (!down) {
       yaw -= controls.turn * 1.9 * dt;
-      // Fire held with nobody in view: Nebo turns to the closest one by itself, unless the mouse does the aiming.
+      // Fire held with nothing in the sight: Nebo turns to the closest attacker by itself, unless the mouse does the aiming.
+      // A locked asteroid counts, so Nebo doesn't turn away from the rock the visitor is shooting.
       if (controls.fire && !controls.turn && !locked && time - pointer.at > MOUSE_S) {
         let close: Vector3 | null = null;
         for (const { at } of invaders.foes()) if (at.distanceTo(position) < RANGE * 0.8 && (!close || at.distanceTo(position) < close.distanceTo(position))) close = at;
         if (close) yaw += shortest(Math.atan2(close.x - position.x, close.z - position.z) - yaw) * near(2.4, dt);
       }
       const boosting = controls.boost || time < boostUntil;
-      // Turning alone still drifts forward, so steering always feels like flying.
-      const power = boosting ? BOOST : controls.thrust < 0 ? controls.thrust * 7 : Math.max(controls.thrust * CRUISE, Math.abs(controls.turn) * 5);
+      // Owner's rule: turning alone only looks around, on the spot. Forward or back makes left and right steer.
+      const power = boosting ? BOOST : controls.thrust < 0 ? controls.thrust * 7 : controls.thrust * CRUISE;
       want.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(power);
+      // The touch stick also slides sideways: to the right of the way Nebo faces is (-cos, sin).
+      if (!boosting) want.addScaledVector(new Vector3(-Math.cos(yaw), 0, Math.sin(yaw)), controls.strafe * CRUISE * 0.8);
+      if (boosting && !wasBoosting) {
+        // A vapour cone and a roar, like a jet breaking the sound barrier.
+        effects.shock(position, new Vector3(Math.sin(yaw), 0, Math.cos(yaw)));
+        if (controls.boost) sound.play("boost");
+      }
+      wasBoosting = boosting;
     }
+    if (target !== null || down) wasBoosting = false;
     velocity.lerp(want, near(2.8, dt)).setY(0);
     position.addScaledVector(velocity, dt);
 
@@ -478,49 +497,75 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     });
   };
 
-  /** The invader the laser will hit: the one closest to the mouse, or to the middle of the screen when the mouse is not in use. */
-  const findLock = (x = pointer.x, y = pointer.y, byHand = time - pointer.at < MOUSE_S) => {
-    let best: typeof locked = null;
-    let closest = byHand ? LOCK_PX : Infinity;
+  /** Where the sight sits: on the mouse while it is in use, otherwise a little above the middle of the screen. */
+  const sightAt = (byHand = time - pointer.at < MOUSE_S) => (byHand ? { x: pointer.x, y: pointer.y } : { x: width / 2, y: height * 0.42 });
+  /**
+   * What the laser locks on to: the attacker closest to the sight, or, with no attacker near it, the closest asteroid.
+   * Owner's rule: the laser fires only at something locked on to, never into empty space.
+   */
+  const findLock = (x?: number, y?: number, byHand = time - pointer.at < MOUSE_S): Mark | null => {
+    const from = x === undefined || y === undefined ? sightAt(byHand) : { x, y };
+    const reach = byHand ? LOCK_PX : Math.max(110, Math.min(width, height) * 0.22);
+    const away = (at: Vector3, range = RANGE) => {
+      if (at.distanceTo(position) > range) return Infinity;
+      spot.copy(at).project(camera);
+      if (spot.z > 1 || Math.abs(spot.x) > 1 || Math.abs(spot.y) > 1 || covered(at.x, at.y, at.z, -1)) return Infinity;
+      // Nebo can only turn left and right, so without a mouse, above or below the sight counts for much less than beside it.
+      return Math.hypot(((spot.x + 1) / 2) * width - from.x, (((1 - spot.y) / 2) * height - from.y) * (byHand ? 1 : 0.35));
+    };
+    let best: Mark | null = null;
+    let closest = reach;
     for (const foe of invaders.foes()) {
-      if (foe.at.distanceTo(position) > RANGE) continue;
-      spot.copy(foe.at).project(camera);
-      if (spot.z > 1 || Math.abs(spot.x) > 1 || Math.abs(spot.y) > 1 || covered(foe.at.x, foe.at.y, foe.at.z, -1)) continue;
-      const away = Math.hypot(((spot.x + 1) / 2) * width - (byHand ? x : width / 2), ((1 - spot.y) / 2) * height - (byHand ? y : height * 0.42));
-      if (away >= closest) continue;
-      closest = away;
-      best = foe;
+      const gap = away(foe.at);
+      if (gap >= closest) continue;
+      closest = gap;
+      best = { at: foe.at, size: invaders.sizeOf(foe) * 3, foe, rock: -1 };
     }
-    return best;
+    if (best) return best;
+    // A new asteroid has to be close and near the sight, so the sight doesn't keep jumping between them.
+    // One already locked stays locked while it is anywhere in reach, so drifting doesn't drop it just before the shot.
+    const held = x === undefined && locked !== null && locked.foe === null ? locked.rock : -1;
+    let kept: Mark | null = null;
+    closest = reach * 0.55;
+    for (const rock of meteors.targets()) {
+      const gap = away(rock.at, RANGE * 0.7);
+      const mark = { at: rock.at, size: rock.size * 2.4, foe: null, rock: rock.index };
+      if (rock.index === held && gap < reach * 1.5) kept = mark;
+      if (gap >= closest) continue;
+      closest = gap;
+      best = mark;
+    }
+    return kept ?? best;
   };
   const shoot = () => {
     const able = docked === null && !down;
     locked = able ? findLock() : null;
-    if (!able) shotWaiting = false;
-    if (!able || !(controls.fire || shotWaiting) || time < ready) return;
+    if (!able || !locked) shotWaiting = false;
+    if (!able || !locked || !(controls.fire || shotWaiting) || time < ready) return;
     shotWaiting = false;
-    const { pause, power } = laserOf(found.size);
-    const threat = invaders.threat();
-    const strongShot = threat !== null && defenceOf(threat, found) !== null;
-    const color = strongShot ? STRONG : LASER;
+    const { pause, twin } = laserOf(found.size);
     ready = time + pause;
     firedAt = time;
-    if (locked) shotAt.copy(locked.at);
-    else {
-      const byHand = time - pointer.at < MOUSE_S;
-      caster.setFromCamera(new Vector2(byHand ? (pointer.x / width) * 2 - 1 : 0, byHand ? 1 - (pointer.y / height) * 2 : 0.16), camera);
-      const planet = caster.intersectObjects(worlds.map(({ ball }) => ball))[0];
-      shotAt.copy(planet ? planet.point : caster.ray.at(RANGE, new Vector3()));
-      if (planet) effects.flash(shotAt, color, 1.6);
-    }
-    for (const at of power > 1 ? ([0, 1] as const) : [side]) {
+    shotAt.copy(locked.at);
+    for (const at of twin ? ([0, 1] as const) : [side]) {
       const from = jetpack.muzzle(at, new Vector3());
-      effects.beam(from, shotAt, color, strongShot ? 1.5 : 1, 0.16);
-      effects.flash(from, color, 0.9);
+      effects.beam(from, shotAt, LASER, 1, 0.16);
+      effects.flash(from, LASER, 0.9);
     }
-    sound.play("laser", { pitch: power > 1 ? 0.8 : side ? 1.06 : 1 });
+    sound.play("laser", { pitch: twin ? 0.8 : side ? 1.06 : 1 });
     side = side ? 0 : 1;
-    if (locked) invaders.hit(locked, strongShot ? power * 2 : power);
+    if (locked.foe) return invaders.hit(locked.foe);
+    if (!meteors.hit(locked.rock, ROCK_HITS)) {
+      effects.burst(shotAt, "#d8a878", 6, 4);
+      return hear("hit", shotAt);
+    }
+    // The asteroid falls apart (the pieces are the meteors' own); a small flash and a little dust in the middle.
+    effects.flash(shotAt, "#ffe6c2", meteors.sizeOf(locked.rock) * 2.6);
+    effects.burst(shotAt, "#d8a878", calm ? 4 : 10, 2.2);
+    effects.points(shotAt.clone().add(new Vector3(0, 1, 0)), `+${ROCK_POINTS}`, 0.9);
+    hear("pop", shotAt, { pitch: 0.7 });
+    invaders.addPoints(ROCK_POINTS);
+    locked = null;
   };
 
   const stay = (dt: number, index: number) => {
@@ -613,7 +658,8 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     const spin = shortest(turnTo - facing);
     facing += spin * near(6, dt);
     const speed = velocity.length();
-    pose.lean = calm ? { x: 0, y: 0 } : { x: clamp(docked === null ? -spin * 1.6 - controls.turn * -0.8 : 0, -1, 1), y: clamp(speed / 17, 0, 1.7) };
+    // Nebo banks into the way it goes: going right, the right side dips (the old sign leaned the wrong way).
+    pose.lean = calm ? { x: 0, y: 0 } : { x: clamp(docked === null ? spin * 1.6 - controls.turn * 0.8 - controls.strafe * 0.7 : 0, -1, 1), y: clamp(speed / 17, 0, 1.7) };
     pose.thrust = clamp(speed / 14, 0, 1.6);
     nebo.position.copy(position);
     nebo.rotation.y = facing;
@@ -623,9 +669,12 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     nebo.updateMatrixWorld();
     // Wings and smoke are for real flying: not for floating, looking around or showing a project.
     const flying = steering() || (docked === null && !down && target !== null);
-    jetpack.update(dt, flying ? clamp(speed / 19, 0.3, 1.6) : 0, velocity, calm);
-    sound.engine(flying ? clamp(speed / BOOST, 0.15, 1) : 0);
+    jetpack.update(dt, flying ? clamp(speed / 19, 0.3, 1.6) : 0, velocity, calm, wornOf(life));
+    sound.engine(flying ? clamp(speed / BOOST, 0.15, 1) : 0, flying && target === null && (controls.boost || time < boostUntil));
+    effects.follow(shockAt.copy(position).setY(position.y + 0.3), shockWay.set(Math.sin(yaw), 0, Math.cos(yaw)));
   };
+  const shockAt = new Vector3();
+  const shockWay = new Vector3();
 
   const spot = new Vector3();
   const sight = new Vector3();
@@ -712,43 +761,39 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     sun.position.copy(SUN).multiplyScalar(40).add(middle);
   };
 
-  /** Above the planet under attack, or at the edge of the screen when it is out of sight. Gone once Nebo can fight. */
-  const placeArrow = () => {
-    if (!arrow) return;
-    const at = invaders.planet();
-    const goal = invaders.focus;
-    const show = at !== null && docked === null && !down && !invaders.fighting();
-    arrow.style.visibility = show ? "visible" : "hidden";
-    if (!show) return;
-    // Above the planet from far away; close up, straight at the attackers.
-    const above = Math.hypot(goal.x - planets[at].x, goal.z - planets[at].z) < 0.1 ? planets[at].radius * 1.12 : 1.5;
-    spot.set(goal.x, goal.y + above, goal.z).project(camera);
-    const seen = spot.z < 1 && Math.abs(spot.x) < 0.86;
-    const turn = shortest(Math.atan2(goal.x - position.x, goal.z - position.z) - yaw);
-    const edge = Math.min(62, width * 0.12);
-    const x = seen ? ((spot.x + 1) / 2) * width : turn > 0 ? edge : width - edge;
-    const y = seen ? Math.max(((1 - spot.y) / 2) * height - 66, top + 104) : height * (width < height ? 0.5 : 0.42);
-    arrow.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${seen ? 90 : turn > 0 ? 180 : 0}deg)`;
-  };
-
   const draw = () => {
     picture.draw(scene, camera, time);
-    placeArrow();
-    if (lock) {
-      lock.style.visibility = locked ? "visible" : "hidden";
-      if (locked) {
-        spot.copy(locked.at).project(camera);
-        const across = clamp((invaders.sizeOf(locked) * 3 * height) / (locked.at.distanceTo(eye) * 2 * Math.tan((camera.fov * Math.PI) / 360)), 44, 260);
-        lock.style.width = lock.style.height = `${across.toFixed(0)}px`;
-        lock.style.transform = `translate(-50%, -50%) translate(${(((spot.x + 1) / 2) * width).toFixed(1)}px, ${(((1 - spot.y) / 2) * height).toFixed(1)}px)`;
-      }
-    }
+    placeSight();
     planets.forEach((planet, index) => placeLabel(planetLabels[index], planet.x, planet.y + 1.2 + planet.radius * 1.12, planet.z, 150, docked !== null || (index === invaders.planet() && Math.hypot(planet.x - position.x, planet.z - position.z) < 40) || covered(planet.x, planet.y + 1.2 + planet.radius, planet.z, index)));
     // The closest skill can be seen from further away, so there is always one to aim for.
     let closest = Infinity;
     for (const star of stars) if (!star.taken) closest = Math.min(closest, star.spot.position.distanceTo(position));
-    const helpful = invaders.threat()?.skills;
-    stars.forEach((star, index) => placeLabel(skillLabels[index], star.x, star.spot.position.y + 1.1, star.z, star.spot.position.distanceTo(position) === closest || helpful?.includes(star.name) ? 170 : 46, docked !== null || star.taken || covered(star.x, 0.5, star.z, -1)));
+    stars.forEach((star, index) => placeLabel(skillLabels[index], star.x, star.spot.position.y + 1.1, star.z, star.spot.position.distanceTo(position) === closest ? 170 : 46, docked !== null || star.taken || covered(star.x, 0.5, star.z, -1)));
+  };
+
+  /** The sight is always there while flying. It jumps on to whatever is locked and turns into square corners, with a quick zoom. */
+  const placeSight = () => {
+    if (!scope) return;
+    const show = docked === null && !down;
+    scope.style.visibility = show ? "visible" : "hidden";
+    if (!show) return;
+    const key = locked ? locked.foe ?? locked.rock : null;
+    if (key !== null && key !== lockedKey) pulse = !pulse;
+    lockedKey = key;
+    scope.dataset.locked = String(locked !== null);
+    scope.dataset.kind = locked?.foe ? "foe" : "rock";
+    scope.dataset.pulse = pulse ? "a" : "b";
+    let x: number;
+    let y: number;
+    let across = 23; // owner's rule: a small sight, half the old size
+    if (locked) {
+      spot.copy(locked.at).project(camera);
+      x = ((spot.x + 1) / 2) * width;
+      y = ((1 - spot.y) / 2) * height;
+      across = clamp((locked.size * height * 0.5) / (locked.at.distanceTo(eye) * 2 * Math.tan((camera.fov * Math.PI) / 360)), 28, 130);
+    } else ({ x, y } = sightAt());
+    scope.style.width = scope.style.height = `${across.toFixed(0)}px`;
+    scope.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   };
 
   /* ---------- The loop. It draws in less detail when the device can't keep up. ---------- */
@@ -777,7 +822,9 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
       return;
     }
     trial = null;
-    const least = 0.9 / clamp(window.devicePixelRatio, 1, 2);
+    // Sharp screens never drop below 1.5 pixels for each point, or text and edges go soft (a phone held sideways looked blurry).
+    const dense = clamp(window.devicePixelRatio, 1, 2);
+    const least = (dense >= 1.5 ? 1.5 : 0.9) / dense;
     if (pace < 0.021 || (!rich && detail <= least)) return;
     trial = { detail, rich, pace };
     if (rich) return setRich(false);
@@ -814,8 +861,16 @@ export function createWorld({ canvas, planetLabels, skillLabels, lock, arrow, vi
     },
     /** Where the mouse points. */
     aimAt(x: number, y: number) { Object.assign(pointer, { x, y, at: time }); },
-    /** True when a press at this point is meant for an invader and not for a planet. */
-    foeAt: (x: number, y: number) => docked === null && findLock(x, y, true) !== null,
+    /** A finger dragged across the screen: turns to look around, standing still or flying. */
+    look(pixels: number) {
+      if (down || docked !== null) return;
+      setTarget(null);
+      if (!moved) events.onFly();
+      moved = true;
+      yaw -= pixels * LOOK;
+    },
+    /** True when a press at this point is meant for something to shoot and not for a planet. */
+    targetAt: (x: number, y: number) => docked === null && findLock(x, y, true) !== null,
     /** Shows the project of the planet that Nebo floats beside. */
     open(index: number) {
       if (docked !== null || down || beside !== index) return;

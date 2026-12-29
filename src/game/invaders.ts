@@ -4,16 +4,16 @@ import {
   Sprite, SpriteMaterial, AdditiveBlending, type Texture, TorusGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CALM_S, harmOf, healthOf, IGNORE_S, kinds, pointsFor, touchOf, waveOf, type Kind } from "@/game/battle";
+import { CALM_S, ENEMY_PACE, harmOf, IGNORE_S, kinds, pointsFor, touchOf, waveOf, type Kind } from "@/game/battle";
 import type { Effects } from "@/game/effects";
 import { paintTag } from "@/game/paint";
 import type { Planet } from "@/game/planets";
 import { comboPitch, type Play, type SoundName } from "@/game/sound";
-import { targetsOf, threatOf } from "@/game/threats";
+import { commonOf, commonThreats, isCommon, squadOf, targetsOf, threatOfPlanet, titleOf, type Look, type Threat } from "@/game/threats";
 
 /** What the screen shows about an attack. */
-export type Battle = { planet: number; round: number; wave: Kind[]; left: number; shield: number; near: boolean; side: "left" | "right" | null };
-export type Won = { planet: number; round: number; shield: number; bonus: number; boss: boolean };
+export type Battle = { planet: number; round: number; name: string; wave: Kind[]; left: number; shield: number; near: boolean; side: "left" | "right" | null };
+export type Won = { planet: number; round: number; name: string; shield: number; bonus: number; boss: boolean };
 /** Kept while the page is open, so the game can be closed and opened again. */
 export type Tally = { round: number; score: number };
 
@@ -23,19 +23,16 @@ const COMBO_S = 3.5;
 const LEAVE_S = 1.6;
 /** Closing in faster than this (units a second) counts as heading for the attack. */
 const HEADING = 2;
-/** Their shots are slow enough to dodge. */
-const SHOT_SPEED = 12;
-const SHOT_HIT = 1;
+/** Their shots can still be dodged. */
+const SHOT_SPEED = 12 * ENEMY_PACE;
+const SHOT_HIT = 0.85; // Nebo is a little smaller now
 /** How far from the planet's surface they circle: in front of its machine. */
 const CIRCLE = 7;
 const SICK = new Color("#7d2036");
 const WHITE = new Color("#ffffff");
-const looks: Record<Kind, { glow: string; size: number }> = {
-  virus: { glow: "#ff4d6d", size: 1 },
-  bot: { glow: "#ff3b4f", size: 1.15 },
-  alien: { glow: "#9cf06a", size: 1.25 },
-  mothership: { glow: "#b48cff", size: 2.5 },
-};
+const SHIP_GLOW = "#b48cff";
+/** Owner's sizes, on every screen: an attacker about 1.5 wide, the mothership about 2 (Nebo is about 1.3). */
+const sizes: Record<Kind, number> = { minion: 0.75, mothership: 1 };
 
 /* ---------- Shapes. Each kind is one mesh with its colours painted on the corners. They look towards +z. ---------- */
 const part = (shape: BufferGeometry, color: string, x = 0, y = 0, z = 0) => {
@@ -115,6 +112,60 @@ function botShape() {
   return join(parts);
 }
 
+/** A worm: a row of shrinking rings behind a head with jaws. */
+function wormShape() {
+  const parts: BufferGeometry[] = [];
+  for (let index = 0; index < 6; index += 1) {
+    const size = 0.5 - index * 0.055;
+    const z = -index * 0.52;
+    parts.push(part(ball(size), index % 2 ? "#7fa83a" : "#a6d14a", 0, Math.sin(index * 1.1) * 0.16, z));
+    parts.push(part(new TorusGeometry(size * 0.92, 0.05, 6, 20), "#3d5a1a", 0, Math.sin(index * 1.1) * 0.16, z - 0.05));
+  }
+  parts.push(part(ball(0.62).scale(1, 0.9, 1.05), "#b6e05a", 0, 0.05, 0.42));
+  for (const side of [-1, 1]) {
+    parts.push(part(ball(0.18), "#ffffff", side * 0.25, 0.25, 0.9), part(ball(0.09), "#0d1405", side * 0.24, 0.25, 1.05));
+    parts.push(part(new ConeGeometry(0.1, 0.38, 8).rotateX(Math.PI / 2).rotateY(side * -0.5), "#f4f0d0", side * 0.2, -0.22, 1.0));
+  }
+  parts.push(part(new TorusGeometry(0.2, 0.05, 8, 16, Math.PI).rotateZ(Math.PI), "#2a3a10", 0, -0.12, 0.98));
+  return join(parts);
+}
+
+/** Spyware: a floating eye with fins and a little antenna. */
+function spyShape() {
+  const parts = [
+    part(ball(0.8), "#1c2a3a"),
+    part(new CylinderGeometry(0.58, 0.58, 0.12, 32).rotateX(Math.PI / 2), "#f2f7ff", 0, 0, 0.72),
+    part(new CylinderGeometry(0.32, 0.32, 0.14, 28).rotateX(Math.PI / 2), "#4fd8ff", 0, 0, 0.76),
+    part(new CylinderGeometry(0.14, 0.14, 0.16, 20).rotateX(Math.PI / 2), "#04080d", 0, 0, 0.8),
+    part(ball(0.06), "#ffffff", 0.1, 0.1, 0.88),
+    part(new TorusGeometry(0.62, 0.07, 8, 32), "#3b5168", 0, 0, 0.68),
+    part(new CylinderGeometry(0.03, 0.03, 0.5, 6), "#3b5168", 0, 1.0, 0),
+    part(ball(0.09), "#ff3b4f", 0, 1.28, 0),
+  ];
+  for (const side of [-1, 1]) {
+    parts.push(part(new BoxGeometry(0.62, 0.08, 0.42).rotateZ(side * 0.35), "#3b5168", side * 0.95, -0.1, -0.1));
+    parts.push(part(new BoxGeometry(0.42, 0.12, 0.06).rotateZ(side * -0.3), "#04080d", side * 0.3, 0.68, 0.55));
+  }
+  return join(parts);
+}
+
+/** Ransomware: an angry padlock. */
+function lockShape() {
+  const parts = [
+    part(new BoxGeometry(1.4, 1.1, 0.7), "#e0a020", 0, -0.25, 0),
+    part(new BoxGeometry(1.48, 0.12, 0.76), "#a06a10", 0, 0.3, 0),
+    part(new BoxGeometry(1.48, 0.12, 0.76), "#a06a10", 0, -0.8, 0),
+    part(new TorusGeometry(0.46, 0.13, 10, 24, Math.PI), "#c9ced8", 0, 0.32, 0),
+    part(new CylinderGeometry(0.13, 0.13, 0.22, 12).rotateX(Math.PI / 2), "#2a1a04", 0, -0.42, 0.36),
+    part(new BoxGeometry(0.1, 0.28, 0.14), "#2a1a04", 0, -0.6, 0.36),
+  ];
+  for (const side of [-1, 1]) {
+    parts.push(part(ball(0.16), "#ffffff", side * 0.32, -0.05, 0.36), part(ball(0.08), "#1a0e02", side * 0.3, -0.07, 0.49));
+    parts.push(part(new BoxGeometry(0.34, 0.08, 0.1).rotateZ(side * 0.45), "#2a1a04", side * 0.3, 0.13, 0.4));
+  }
+  return join(parts);
+}
+
 function alienShape(lights: number) {
   const parts = [
     part(ball(1.5).scale(1, 0.24, 1), "#6a56d6"),
@@ -137,7 +188,7 @@ function alienShape(lights: number) {
   return join(parts);
 }
 
-type Foe = { kind: Kind; body: Group; mesh: Mesh<BufferGeometry, MeshStandardMaterial>; halo: Sprite; tag: Sprite; at: Vector3; health: number; age: number; spread: number; lift: number; phase: number; hit: number; fires: number; aims: number };
+type Foe = { kind: Kind; glow: string; body: Group; mesh: Mesh<BufferGeometry, MeshStandardMaterial>; halo: Sprite; tag: Sprite; at: Vector3; health: number; age: number; spread: number; lift: number; phase: number; hit: number; fires: number; aims: number };
 type Shot = { ball: Group; way: Vector3; left: number; hurt: number };
 
 type Options = {
@@ -165,13 +216,15 @@ const shortest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, onWait, onScore, onWon, onHurt, onTouch, hear, solid }: Options) {
   const group = new Group();
-  const shapes = new Map<Kind | "bug", BufferGeometry>();
-  const shapeOf = (kind: Kind | "bug") => {
-    if (!shapes.has(kind)) shapes.set(kind, kind === "virus" ? virusShape() : kind === "bug" ? bugShape() : kind === "bot" ? botShape() : alienShape(kind === "alien" ? 10 : 18));
-    return shapes.get(kind)!;
+  const makers: Record<Look | "ship", () => BufferGeometry> = { virus: virusShape, bug: bugShape, bot: botShape, worm: wormShape, spy: spyShape, lock: lockShape, ship: () => alienShape(18) };
+  const shapes = new Map<Look | "ship", BufferGeometry>();
+  const shapeOf = (look: Look | "ship") => {
+    if (!shapes.has(look)) shapes.set(look, makers[look]());
+    return shapes.get(look)!;
   };
   let foes: Foe[] = [];
   let wave: Kind[] = [];
+  let threat: Threat | null = null;
   let planet: number | null = null;
   let last = -1;
   let wait = CALM_S;
@@ -193,11 +246,12 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
   /* Their shots at Nebo: glowing balls */
   const shotShape = new SphereGeometry(0.17, 14, 10);
   const shotCore = new MeshBasicMaterial({ color: new Color("#ff8fa3").multiplyScalar(2.6) });
-  const shotGlow = new SpriteMaterial({ map: glow, color: "#ff2f55", transparent: true, blending: AdditiveBlending, depthWrite: false });
+  // A small, faint glow: a big one turned into large red blurs when shots passed close to the camera (owner's note).
+  const shotGlow = new SpriteMaterial({ map: glow, color: "#ff2f55", transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false });
   const shots: Shot[] = Array.from({ length: 20 }, () => {
     const ball = new Group();
     const halo = new Sprite(shotGlow);
-    halo.scale.setScalar(1.7);
+    halo.scale.setScalar(0.75);
     ball.add(new Mesh(shotShape, shotCore), halo);
     ball.visible = false;
     group.add(ball);
@@ -211,7 +265,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     const aim = nebo.clone().addScaledVector(speed, flight * 0.45).add(new Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).multiplyScalar(2.4));
     shot.ball.position.copy(foe.at);
     shot.way.copy(aim).sub(foe.at).setLength(SHOT_SPEED);
-    shot.left = 3.5;
+    shot.left = 3.5 / ENEMY_PACE;
     shot.hurt = kinds[foe.kind].hurt;
     effects.flash(foe.at, "#ff2f55", 2.4);
     hear("enemyShot", foe.at, { pitch: foe.kind === "mothership" ? 0.6 : 1 });
@@ -235,8 +289,8 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
   const gap = new Vector3();
   /** Wide and flat for the ships, round for the others. */
   const checkTouch = (foe: Foe, nebo: Vector3) => {
-    const { size } = looks[foe.kind];
-    const flat = foe.kind === "alien" || foe.kind === "mothership";
+    const size = sizes[foe.kind];
+    const flat = foe.kind === "mothership";
     gap.copy(nebo).sub(foe.at);
     if (Math.abs(gap.y) > 0.8 + size * (flat ? 0.7 : 0.9) || Math.hypot(gap.x, gap.z) > 0.7 + size * (flat ? 1.4 : 0.9)) return;
     onTouch(touchOf(foe.kind), gap.setY(0).normalize());
@@ -244,7 +298,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
 
   const tell = (near: boolean, side: Battle["side"]) => {
     fighting = planet !== null && near && side === null;
-    const next: Battle | null = planet === null ? null : { planet, round: tally.round, wave, left: foes.length, shield: Math.ceil(shield / 4) * 4, near, side };
+    const next: Battle | null = planet === null || !threat ? null : { planet, round: tally.round, name: titleOf(threat), wave, left: foes.length, shield: Math.ceil(shield / 4) * 4, near, side };
     const key = next ? `${next.round} ${next.left} ${next.shield} ${near} ${side}` : "";
     if (key === shown) return;
     shown = key;
@@ -259,13 +313,17 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
   const begin = (nebo: Vector3, yaw: number, busy: number | null) => {
     // Somewhere ahead of Nebo, so there is something to see at once.
     const ahead = nebo.clone().add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(26));
-    const threat = threatOf(tally.round);
+    // A common attack can go anywhere. Every other attack goes to a planet and brings that planet's own attack.
+    const common = isCommon(tally.round) ? commonOf(tally.round) : null;
     // Never the planet the autopilot is flying to, if any other will do; preferably not the last one either.
-    const targets = targetsOf(threat);
+    const targets = common ? targetsOf(common) : worlds.map((_, index) => index);
     const free = targets.filter((index) => index !== busy);
     const fresh = free.filter((index) => index !== last);
-    planet = (fresh.length ? fresh : free.length ? free : targets)
+    const chosen = (fresh.length ? fresh : free.length ? free : targets)
       .sort((a, b) => centre(a).distanceTo(ahead) - centre(b).distanceTo(ahead))[0];
+    const attack = common ?? threatOfPlanet(chosen);
+    planet = chosen;
+    threat = attack;
     last = planet;
     shield = 100;
     ignored = 0;
@@ -275,28 +333,35 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     focus.copy(middle);
     front = Math.atan2(nebo.x - middle.x, nebo.z - middle.z);
     hear(wave.includes("mothership") ? "bossAlarm" : "alarm", nebo);
+    // Owner's rule: no two attackers alike. Each one is its own attack, with its own name, look and colour.
+    const squad = squadOf(common ? null : chosen, wave.filter((kind) => kind === "minion").length, tally.round);
+    let next = 0;
     foes = wave.map((kind, index) => {
       const boss = kind === "mothership";
+      const own = boss ? attack : squad[next++ % squad.length];
+      const color = boss ? SHIP_GLOW : own.glow;
       const body = new Group();
-      const mesh = new Mesh(shapeOf(kind === "virus" ? threat.look : kind), new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.15, emissive: looks[kind].glow, emissiveIntensity: 0.12 }));
-      const halo = new Sprite(new SpriteMaterial({ map: glow, color: looks[kind].glow, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false }));
+      const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.15, emissive: color, emissiveIntensity: 0.12 });
+      // Other attacks borrow a common look, so they get their own colour too.
+      if (!boss && !commonThreats.includes(own)) material.color.lerp(new Color(color), 0.55);
+      const mesh = new Mesh(shapeOf(boss ? "ship" : own.look), material);
+      const halo = new Sprite(new SpriteMaterial({ map: glow, color, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false }));
       halo.scale.setScalar(4.6);
       mesh.castShadow = mesh.receiveShadow = true;
-      // Every message is shown only once. The banner already names the mothership's threat.
-      const text = boss ? undefined : threat.tags[index];
-      if (text && !tags.has(text)) tags.set(text, paintTag(text, looks[kind].glow));
-      const tag = new Sprite(new SpriteMaterial({ map: text ? tags.get(text)! : null, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+      // Owner's rule: only the name of the attack, on every attacker. The mothership is simply the mothership.
+      const text = boss ? "Mothership" : own.name;
+      if (!tags.has(text)) tags.set(text, paintTag(text, color));
+      const tag = new Sprite(new SpriteMaterial({ map: tags.get(text)!, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
       // The same size above everyone, small or big.
-      const high = 1.5 / looks[kind].size;
+      const high = 1.5 / sizes[kind];
       tag.scale.set(high * 0.5 * 4.8, high * 0.5, 1);
       tag.position.y = 1.55 + high * 0.2;
-      tag.visible = text !== undefined;
       body.add(mesh, halo, tag);
       body.visible = false;
       group.add(body);
       const slot = wave.length === 1 ? 0 : (index / (wave.length - 1)) * 2 - 1;
       return {
-        kind, body, mesh, halo, tag, at: new Vector3(), health: healthOf(kind, tally.round), age: -index * 0.65, hit: 0, phase: index * 1.9, fires: 1 + index * 0.4, aims: 0.8 + index * 0.55,
+        kind, glow: color, body, mesh, halo, tag, at: new Vector3(), health: kinds[kind].health, age: -index * 0.65, hit: 0, phase: index * 1.9, fires: 1 + index * 0.4, aims: (0.8 + index * 0.55) / ENEMY_PACE,
         spread: boss ? 0 : slot * 0.62, // The lowest ones are at Nebo's own height, so there is something to keep away from.
         lift: boss ? 0.9 : -0.9 + (index % 3) * 1.6,
       };
@@ -330,6 +395,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     }
     foes = [];
     planet = null;
+    threat = null;
     wait = CALM_S;
     clear();
     tell(false, null);
@@ -344,7 +410,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       foe.at.addScaledVector(item.way, dt * (6 + done * 40));
       foe.body.position.copy(foe.at);
       foe.body.lookAt(eye);
-      foe.body.scale.setScalar(looks[foe.kind].size * (1 - done) ** 0.7);
+      foe.body.scale.setScalar(sizes[foe.kind] * (1 - done) ** 0.7);
       foe.halo.material.opacity = 0.4 * (1 - done);
       if (done >= 1) drop(foe);
     }
@@ -360,6 +426,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       leaving = [];
       clear();
       planet = null;
+      threat = null;
       wait = CALM_S;
       combo = comboLeft = 0;
       Object.assign(tally, { round: 0, score: 0 });
@@ -373,16 +440,23 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     /** True when Nebo can fight, so nothing has to point the way any more. */
     fighting: () => fighting,
     /** What is attacking, or null when all is quiet. */
-    threat: () => (planet === null ? null : threatOf(tally.round)),
+    threat: () => (planet === null ? null : threat),
     foes: () => foes.filter((foe) => foe.age > 0.4),
-    sizeOf: (foe: Foe) => looks[foe.kind].size,
+    sizeOf: (foe: Foe) => sizes[foe.kind],
     /** Leaves time to breathe after a visit to a planet. */
     rest(seconds: number) { if (planet === null) wait = Math.max(wait, seconds); },
-    hit(foe: Foe, power: number) {
+    /** Points for something else, such as an asteroid. */
+    addPoints(points: number) {
+      tally.score += points;
+      onScore(tally.score, combo);
+    },
+    /** One laser hit. Four finish an attacker. */
+    hit(foe: Foe) {
       ignored = 0;
-      foe.health -= power;
+      foe.health -= 1;
       foe.hit = 1;
-      const { glow: color, size } = looks[foe.kind];
+      const color = foe.glow;
+      const size = sizes[foe.kind];
       if (foe.health > 0) {
         effects.burst(foe.at, color, 7, 5);
         hear("hit", foe.at);
@@ -401,10 +475,11 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       if (foes.length || planet === null) return;
       const bonus = Math.round(shield);
       tally.score += bonus;
-      const won = { planet, round: tally.round, shield: Math.round(shield), bonus, boss: wave.includes("mothership") };
+      const won = { planet, round: tally.round, name: threat ? titleOf(threat) : "", shield: Math.round(shield), bonus, boss: wave.includes("mothership") };
       tally.round += 1;
       wait = CALM_S;
       planet = null;
+      threat = null;
       clear();
       tell(false, null);
       onScore(tally.score, combo);
@@ -453,19 +528,21 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
         const come = Math.min(1, foe.age / ARRIVE_S);
         const far = (1 - come) ** 3;
         const out = radius + CIRCLE + far * 42 + Math.sin(clock * 0.9) * 0.7;
-        foe.at.set(middle.x + Math.sin(angle) * out, middle.y - 1.2 + foe.lift + far * 20 + Math.sin(clock * 1.5) * 0.6, middle.z + Math.cos(angle) * out);
+        // Owner's rule: attackers fly at about Nebo's own height, so the sight can always reach them (Nebo can't aim up or down).
+        const level = middle.y + (nebo.y - middle.y) * come;
+        foe.at.set(middle.x + Math.sin(angle) * out, level - 0.3 + foe.lift * 0.45 + far * 20 + Math.sin(clock * 1.5) * 0.35, middle.z + Math.cos(angle) * out);
         foe.hit = Math.max(0, foe.hit - dt * 5);
         foe.body.position.copy(foe.at);
         foe.body.lookAt(eye);
-        foe.body.scale.setScalar(looks[foe.kind].size * Math.min(1, foe.age * 2.5) * (1 + foe.hit * 0.14));
+        foe.body.scale.setScalar(sizes[foe.kind] * Math.min(1, foe.age * 2.5) * (1 + foe.hit * 0.14));
         if (!calm) foe.mesh.rotation.z = Math.sin(clock * 2.1) * 0.16;
-        foe.mesh.material.emissive.set(looks[foe.kind].glow).lerp(WHITE, foe.hit);
+        foe.mesh.material.emissive.set(foe.glow).lerp(WHITE, foe.hit);
         foe.mesh.material.emissiveIntensity = 0.12 + foe.hit * 0.75;
         if (come < 1) continue;
         checkTouch(foe, nebo);
         there += 1;
         if (near && (foe.aims -= dt) <= 0) {
-          foe.aims = (foe.kind === "mothership" ? 1.5 : 2.3) + Math.random() * 1.2;
+          foe.aims = ((foe.kind === "mothership" ? 1.5 : 2.3) + Math.random() * 1.2) / ENEMY_PACE;
           shootAt(foe, nebo, speed);
         }
         foe.fires -= dt;

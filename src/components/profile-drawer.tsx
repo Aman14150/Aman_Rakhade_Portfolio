@@ -5,26 +5,25 @@ import { Mail, MapPin, Phone, X } from "lucide-react";
 import { profile } from "@/data/portfolio";
 import { DownloadIcon } from "@/components/download-icon";
 import { GitHubIcon, LinkedinIcon } from "@/components/social-icons";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const ease = [0.16, 1, 0.3, 1] as const;
 
-// The panel moves first; its content follows one block at a time.
-// `custom` is true for the desktop side rail (slides from the left) and false for the
-// stacked panel below 1100px (drops in from above), matching the layout in globals.css.
+// The panel slides in from the left first; its content follows one block at a time.
+// From 1100px it is a rail beside the page. Below that it lies over the page (80% wide, see globals.css).
 const panel: Variants = {
-  hidden: (desktop: boolean) => (desktop ? { x: "-100%", opacity: 0.4 } : { y: -16, opacity: 0 }),
+  hidden: { x: "-100%", opacity: 0.4 },
   show: {
     x: 0,
-    y: 0,
     opacity: 1,
     transition: { duration: 0.42, ease, delayChildren: 0.16, staggerChildren: 0.07 },
   },
-  exit: (desktop: boolean) => ({
-    ...(desktop ? { x: "-100%" } : { y: -12 }),
+  exit: {
+    x: "-100%",
     opacity: 0,
     transition: { duration: 0.24, ease: [0.4, 0, 1, 1] },
-  }),
+  },
 };
 
 const item: Variants = {
@@ -54,14 +53,25 @@ export function ProfileDrawer({
   onClose: (fromKeyboard: boolean) => void;
 }) {
   return (
-    <AnimatePresence custom={desktop}>
+    <AnimatePresence>
+      {/* Below 1100px the panel covers the page: a tap beside it closes it. */}
+      {open && !desktop ? (
+        <motion.div
+          key="profile-scrim"
+          className="profile-scrim"
+          aria-hidden="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.3 } }}
+          exit={{ opacity: 0, transition: { duration: 0.2 } }}
+          onClick={() => onClose(false)}
+        />
+      ) : null}
       {open ? (
         <motion.aside
           key="profile-drawer"
           id="profile-sidebar"
           className="profile-drawer"
           aria-label="Profile and contact details"
-          custom={desktop}
           variants={panel}
           initial="hidden"
           animate="show"
@@ -69,9 +79,13 @@ export function ProfileDrawer({
         >
           <motion.div variants={item} className="profile-drawer-toolbar">
             <span>Profile</span>
-            <button type="button" onClick={(event) => onClose(event.detail === 0)} className="profile-close" aria-label="Close profile">
-              <X size={20} aria-hidden="true" />
-            </button>
+            <div className="profile-drawer-tools">
+              {/* Phones have no room for it in the top bar, so the theme button lives here. */}
+              <span className="profile-theme"><ThemeToggle /></span>
+              <button type="button" onClick={(event) => onClose(event.detail === 0)} className="profile-close" aria-label="Close profile">
+                <X size={20} aria-hidden="true" />
+              </button>
+            </div>
           </motion.div>
 
           <div className="identity-rail">

@@ -1,9 +1,11 @@
 // Laser beams, bursts and points that float up. Everything is made once and used again and again.
 import {
-  AdditiveBlending, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial, Sprite, SpriteMaterial, type Texture, Vector3,
+  AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial, ShaderMaterial, Sprite, SpriteMaterial, type Texture, Vector3,
 } from "three";
 import { paintPoints } from "@/game/paint";
 
+/** How long the white cone of a boost lasts, like the vapour cone of a jet breaking the sound barrier. */
+const SHOCK_S = 0.7;
 const BEAMS = 18;
 const BITS = 260;
 const BIT_S = 0.75;
@@ -60,6 +62,33 @@ export function createEffects(glow: Texture, calm: boolean) {
   });
   let textTurn = 0;
 
+  /* The vapour cone: white haze, thickest at its wide back edge, gone towards the tip. Its tip points the way Nebo flies. */
+  const coneShape = new ConeGeometry(1, 1.4, 40, 1, true).rotateX(Math.PI / 2);
+  // Seen from behind, a filled cone looks like a grey disc. A real vapour cone from behind is a soft, wispy white ring
+  // round the body, so the haze is thickest just inside the wide edge, broken into wisps, and gone towards the tip.
+  const coneLook = new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide, uniforms: { fade: { value: 0 } },
+    vertexShader: `varying float along; varying float round;
+      void main() { along = position.z / 1.4 + .5; round = atan(position.y, position.x); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform float fade; varying float along; varying float round;
+      void main() {
+        float rim = smoothstep(0., .1, along) * (1. - smoothstep(.1, .62, along));
+        float wisps = .6 + .4 * sin(round * 9. + along * 16.) * sin(round * 4. - along * 7.);
+        gl_FragColor = vec4(vec3(.95, .97, 1.), fade * rim * wisps * .95);
+      }`,
+  });
+  const cone = new Mesh(coneShape, coneLook);
+  const ring = new Sprite(new SpriteMaterial({ map: glow, color: "#eaf4ff", ...light }));
+  const shock = new Group();
+  shock.add(cone, ring);
+  shock.visible = false;
+  group.add(shock);
+  let shockAge = SHOCK_S;
+  const placeShock = (at: Vector3, way: Vector3) => {
+    shock.position.copy(at).addScaledVector(way, 0.45); // the wide edge sits round Nebo's middle
+    shock.lookAt(at.x + way.x, at.y + way.y, at.z + way.z);
+  };
+
   const flash = (at: Vector3, color: string, size: number) => {
     const item = flashes[(flashTurn = (flashTurn + 1) % FLASHES)];
     item.sprite.position.copy(at);
@@ -100,7 +129,27 @@ export function createEffects(glow: Texture, calm: boolean) {
       item.age = 0;
       item.size = size;
     },
+    /** Starts a vapour cone around Nebo. `way` is the way it flies, of length 1. */
+    shock(at: Vector3, way: Vector3) {
+      if (calm) return;
+      shockAge = 0;
+      placeShock(at, way);
+    },
+    /** Keeps the cone with Nebo while it lasts. */
+    follow(at: Vector3, way: Vector3) {
+      if (shockAge < SHOCK_S) placeShock(at, way);
+    },
     update(dt: number) {
+      shockAge = Math.min(SHOCK_S, shockAge + dt);
+      const part = shockAge / SHOCK_S;
+      shock.visible = part < 1;
+      if (shock.visible) {
+        const wide = 0.7 + part * 0.8;
+        cone.scale.set(wide, wide, 0.8 + part * 0.6);
+        coneLook.uniforms.fade.value = (1 - part) ** 1.1;
+        ring.scale.setScalar(1.6 + part * 2);
+        ring.material.opacity = (1 - part) ** 3 * 0.22; // a quick puff of light as the barrier breaks, not a disc
+      }
       for (const item of beams) {
         item.life = Math.max(0, item.life - dt);
         const left = item.life / item.lasts;
@@ -137,6 +186,8 @@ export function createEffects(glow: Texture, calm: boolean) {
     },
     dispose() {
       for (const map of painted.values()) map.dispose();
+      coneShape.dispose();
+      coneLook.dispose();
     },
   };
 }

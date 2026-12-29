@@ -2,30 +2,31 @@
 // Nothing here can lock a project. A planet that loses its shield turns red until the invaders are gone.
 // When Nebo runs out of life the fight starts again from the first attack, and everything explored so far is kept.
 
-export type Kind = "virus" | "bot" | "alien" | "mothership";
+export type Kind = "minion" | "mothership";
+
+/** Owner's rule: four laser hits finish an attacker. The mothership is the boss and takes more. */
+export const HITS = 4;
 
 export const kinds: Record<Kind, { health: number; points: number; /** Shield lost each second, in percent. */ harm: number; /** Life Nebo loses when hit by a shot. */ hurt: number }> = {
-  virus: { health: 3, points: 10, harm: 1.2, hurt: 5 },
-  bot: { health: 5, points: 25, harm: 1.6, hurt: 7 },
-  alien: { health: 8, points: 50, harm: 2, hurt: 9 },
-  mothership: { health: 34, points: 300, harm: 3, hurt: 9 }, // eased from 12 after test pilots lost 1 fight in 4
+  minion: { health: HITS, points: 20, harm: 1.3, hurt: 10 }, // owner's rule: a shot costs Nebo 10%
+  mothership: { health: 30, points: 300, harm: 3, hurt: 12 },
 };
 
 /** However many there are, a full shield lasts at least this many seconds. */
 const SHIELD_S = 22;
 /** The mothership comes in every fifth attack. */
 const BOSS_EVERY = 5;
-const MOST = 9;
+/** Owner's rule: at most six attackers (plus the mothership), so no two are alike. */
+const MOST = 6;
 
-/** Who comes in an attack. The first is 0. */
+/** Who comes in an attack. The first is 0. Later attacks bring more. */
 export function waveOf(round: number): Kind[] {
-  const extra = Math.floor(round / BOSS_EVERY);
-  if (round % BOSS_EVERY === BOSS_EVERY - 1) return ["mothership", ...Array<Kind>(Math.min(6, 4 + extra)).fill("virus")];
-  const aliens = Math.min(3, Math.max(0, Math.floor(round / 2)));
-  const bots = Math.min(3, Math.ceil(round / 2));
-  const viruses = Math.min(6, 5 - bots + extra * 2);
-  return [...Array<Kind>(aliens).fill("alien"), ...Array<Kind>(bots).fill("bot"), ...Array<Kind>(viruses).fill("virus")].slice(0, MOST);
+  if (round % BOSS_EVERY === BOSS_EVERY - 1) return ["mothership", ...Array<Kind>(Math.min(6, 4 + Math.floor(round / BOSS_EVERY))).fill("minion")];
+  return Array<Kind>(Math.min(MOST, 4 + Math.floor(round / 2))).fill("minion");
 }
+
+/** Owner's rule: enemy attacks are half as fast again as at first. Their shots fly 1.5 times as fast and come 1.5 times as often. */
+export const ENEMY_PACE = 1.5;
 
 /** Shield lost in a second, in percent. */
 export const harmOf = (wave: Kind[]) => Math.min(100 / SHIELD_S, wave.reduce((sum, kind) => sum + kinds[kind].harm, 0));
@@ -55,11 +56,15 @@ export const SKILL_LIFE = 10;
 export const SKILL_BACK_S = 40;
 export const heal = (life: number) => Math.min(LIFE, life + SKILL_LIFE);
 
-/** Every skill makes the laser quicker, up to 20. From 8 on, both lasers fire together. */
-export const laserOf = (skills: number) => ({ pause: 0.28 - Math.min(20, skills) * 0.0065, power: skills >= 8 ? 2 : 1 });
+/** Every skill makes the laser quicker, up to 20. From 8 on, both lasers fire together, which still counts as one hit. */
+export const laserOf = (skills: number) => ({ pause: 0.28 - Math.min(20, skills) * 0.0065, twin: skills >= 8 });
 
-/** Later attacks are tougher. */
-export const healthOf = (kind: Kind, round: number) => Math.round(kinds[kind].health * (1 + Math.min(20, round) * 0.12));
+/** Owner's rule: one laser shot breaks an asteroid apart. Points for doing it. */
+export const ROCK_HITS = 1;
+export const ROCK_POINTS = 5;
 
 /** Quick wins in a row count for more. */
 export const pointsFor = (kind: Kind, combo: number) => kinds[kind].points * Math.min(5, Math.max(1, combo));
+
+/** Owner's rule: at half life one booster smokes dark and burns weaker; at 30% both do; at 15% the flames are out, only a little charcoal smoke. */
+export const wornOf = (life: number) => (life <= 15 ? 3 : life <= 30 ? 2 : life <= 50 ? 1 : 0);

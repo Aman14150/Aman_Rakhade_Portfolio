@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projects, skillGroups } from "../src/data/portfolio.ts";
-import { CALM_S, crashOf, harmOf, heal, IGNORE_S, kinds, laserOf, LIFE, pointsFor, touchOf, waveOf, type Kind } from "../src/game/battle.ts";
+import { CALM_S, crashOf, ENEMY_PACE, harmOf, heal, HITS, IGNORE_S, kinds, laserOf, LIFE, pointsFor, ROCK_HITS, touchOf, waveOf, wornOf, type Kind } from "../src/game/battle.ts";
 import { ARRIVE, boostRings, listOf, MAP, NEBO_GAP, nextPlanet, planets, skillStars, START, STATION_GAP } from "../src/game/planets.ts";
 import { comboPitch, recipes, type Tone } from "../src/game/sound.ts";
-import { defenceOf, eitherOf, newsOf, targetsOf, threatOf, threats, titleOf } from "../src/game/threats.ts";
+import { commonOf, commonThreats, isCommon, planetThreats, poolOf, squadOf, targetsOf, threatOfPlanet, threats, titleOf } from "../src/game/threats.ts";
 
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -75,39 +75,60 @@ test("names are joined as a sentence would", () => {
   assert.equal(listOf(["A", "B", "C"]), "A, B and C");
 });
 
-test("attacks start easy, bring everyone in time, and end with the mothership every fifth time", () => {
-  assert.deepEqual(waveOf(0), Array(5).fill("virus"));
-  assert.ok(waveOf(2).includes("alien") && waveOf(2).includes("bot"));
+test("attacks start with four, grow, and end with the mothership every fifth time", () => {
+  assert.deepEqual(waveOf(0), Array(4).fill("minion"));
+  assert.ok(waveOf(6).length > waveOf(0).length);
   for (let round = 0; round < 40; round += 1) {
-    assert.ok(waveOf(round).length <= 9, `attack ${round} is too crowded`);
+    assert.ok(waveOf(round).filter((kind) => kind === "minion").length <= 6, `attack ${round} is too crowded`);
     assert.equal(waveOf(round).includes("mothership"), round % 5 === 4);
     assert.ok(100 / harmOf(waveOf(round)) >= 21.9, `attack ${round} breaks the shield too fast`);
   }
 });
 
-test("every threat goes for real projects, and a skill in the game helps against it", () => {
-  const names = skillStars.map((star) => star.name);
-  for (const threat of threats) {
-    assert.ok(threat.skills.length && threat.tags.length >= 3, threat.name);
-    for (const skill of threat.skills) assert.ok(names.includes(skill), `${threat.name}: ${skill} is not in the game`);
-    assert.ok(threat.targets.length >= 2 && !targetsOf(threat).includes(-1), threat.name);
-    for (const tag of threat.tags) assert.ok(tag.length <= 17, `${tag} is too long to read`);
-    // Whoever is attacked also uses, somewhere, a skill that helps.
-    assert.ok(threat.skills.some((skill) => skillStars[names.indexOf(skill)].planets.some((at) => targetsOf(threat).includes(at))), threat.name);
-  }
-  assert.equal(new Set(threats.map((threat) => threat.name)).size, threats.length);
-  assert.deepEqual([...new Set(threats.map((threat) => threat.layer))].sort(), ["AI", "Backend", "Database", "Frontend", "Network", "System"]);
-  assert.equal(threatOf(threats.length), threats[0]);
+test("owner's rules: four hits finish an attacker, and enemy attacks are 1.5 times as fast", () => {
+  assert.equal(HITS, 4);
+  assert.equal(kinds.minion.health, HITS);
+  assert.ok(kinds.mothership.health > HITS, "the boss takes more");
+  assert.equal(ENEMY_PACE, 1.5);
+  assert.equal(ROCK_HITS, 1, "one shot breaks an asteroid");
+  assert.equal(kinds.minion.hurt, 10, "an attacker's shot costs Nebo 10%");
+  assert.deepEqual([100, 51, 50, 31, 30, 16, 15, 0].map(wornOf), [0, 0, 1, 1, 2, 2, 3, 3], "one booster smokes at half life, both at 30%, flames out at 15%");
 });
 
-test("one matching skill is enough to be ready for a threat", () => {
-  const [bugs] = threats;
-  const at = skillStars.findIndex((star) => star.name === bugs.skills[1]);
-  assert.equal(defenceOf(bugs, new Set()), null);
-  assert.equal(defenceOf(bugs, new Set([at])), bugs.skills[1]);
-  assert.equal(newsOf(bugs), "Software bugs have reached");
-  assert.equal(titleOf({ ...bugs, name: "A password attack" }), "Password attack");
-  assert.deepEqual([eitherOf(["A"]), eitherOf(["A", "B"]), eitherOf(["A", "B", "C"])], ["A", "A or B", "A, B or C"]);
+test("six different common attacks, and one of its own for every planet", () => {
+  assert.ok(commonThreats.length >= 6);
+  assert.equal(new Set(commonThreats.map((threat) => threat.look)).size, commonThreats.length, "every common attack looks different");
+  assert.deepEqual(planetThreats.map((threat) => threat.planet).sort(), planets.map((planet) => planet.id).sort());
+  assert.equal(new Set(threats.map((threat) => threat.name)).size, threats.length, "names are unique");
+  for (const threat of threats) assert.ok(threat.name.length <= 17, `${threat.name} is too long to read on an attacker`);
+  for (const threat of commonThreats) assert.equal(targetsOf(threat).length, planets.length, `${threat.name} can hit any planet`);
+  planets.forEach((planet, index) => {
+    assert.equal(threatOfPlanet(index).planet, planet.id);
+    assert.deepEqual(targetsOf(threatOfPlanet(index)), [index]);
+  });
+  // Common and planet attacks take turns, and the common ones come round in order.
+  assert.deepEqual([0, 1, 2, 3].map(isCommon), [true, false, true, false]);
+  assert.deepEqual([0, 2, 4, 6, 8, 10, 12].map((round) => commonOf(round).name), [...commonThreats.map((threat) => threat.name), commonThreats[0].name]);
+});
+
+test("every attacker in an attack is a different one, and each planet has attacks that fit its project", () => {
+  planets.forEach((planet, index) => {
+    const pool = poolOf(index);
+    assert.ok(pool.length >= 5, `${planet.name} has too few attacks`);
+    assert.equal(pool[0].planet, planet.id, "the planet's own attack leads");
+    assert.equal(new Set(pool.map((threat) => threat.name)).size, pool.length);
+  });
+  for (let round = 0; round < 40; round += 1) {
+    const minions = waveOf(round).filter((kind) => kind === "minion").length;
+    for (const planet of isCommon(round) ? [null] : [...planets.keys()]) {
+      const squad = squadOf(planet, minions, round);
+      assert.equal(squad.length, minions, `attack ${round} has enough different attackers`);
+      assert.equal(new Set(squad.map((threat) => threat.name)).size, squad.length, `attack ${round} has two alike`);
+      if (planet !== null) assert.equal(squad[0], threatOfPlanet(planet));
+    }
+  }
+  assert.equal(titleOf(commonThreats[0]), "Cyber attack");
+  assert.equal(titleOf(planetThreats[0]), planetThreats[0].name);
 });
 
 test("flying into an invader costs more life than a shot, but never all of it", () => {
@@ -122,8 +143,8 @@ test("ignored invaders wait at least 20 seconds before they fly away", () => {
 
 test("skills make the laser better, and quick wins score more, up to a limit", () => {
   assert.ok(laserOf(33).pause < laserOf(0).pause && laserOf(33).pause > 0.1);
-  assert.deepEqual([laserOf(7).power, laserOf(8).power], [1, 2]);
-  assert.deepEqual([pointsFor("virus", 0), pointsFor("virus", 3), pointsFor("virus", 9)], [10, 30, 50]);
+  assert.deepEqual([laserOf(7).twin, laserOf(8).twin], [false, true]);
+  assert.deepEqual([pointsFor("minion", 0), pointsFor("minion", 3), pointsFor("minion", 9)], [20, 60, 100]);
 });
 
 test("every sound is short, can be heard and is never too loud", () => {

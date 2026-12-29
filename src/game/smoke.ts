@@ -46,13 +46,16 @@ export function createSmoke() {
   const places = new InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3);
   /** Age from 0 to 1, size, turn, and how hot it was when it left the nozzle. */
   const facts = new InstancedBufferAttribute(new Float32Array(PUFFS * 4).fill(1), 4);
+  /** How sooty a puff is: 0 is white smoke, 1 the dark smoke of a damaged booster. */
+  const soot = new InstancedBufferAttribute(new Float32Array(PUFFS), 1);
   shape.setAttribute("place", places);
+  shape.setAttribute("soot", soot);
   shape.setAttribute("facts", facts);
   const material = new ShaderMaterial({
     uniforms: { puff: { value: puff }, sun: { value: SUN } },
-    vertexShader: `attribute vec3 place; attribute vec4 facts; uniform vec3 sun; varying vec2 at, lean; varying vec3 light; varying float age, close, heat;
+    vertexShader: `attribute vec3 place; attribute vec4 facts; attribute float soot; uniform vec3 sun; varying vec2 at, lean; varying vec3 light; varying float age, close, heat, dark;
       void main() {
-        age = facts.x; heat = facts.w;
+        age = facts.x; heat = facts.w; dark = soot;
         vec4 p = viewMatrix * vec4(place, 1.);
         float turn = facts.z + age * (fract(facts.z * 7.) - .5) * 1.6, c = cos(turn), s = sin(turn);
         vec2 corner = mat2(c, s, -s, c) * position.xy;
@@ -62,15 +65,16 @@ export function createSmoke() {
         p.xy += corner * facts.y;
         gl_Position = age < 1. && close > 0. ? projectionMatrix * p : vec4(2., 2., 2., 1.);
       }`,
-    fragmentShader: `uniform sampler2D puff; varying vec2 at, lean; varying vec3 light; varying float age, close, heat;
+    fragmentShader: `uniform sampler2D puff; varying vec2 at, lean; varying vec3 light; varying float age, close, heat, dark;
       void main() {
         vec4 t = texture2D(puff, at);
         vec2 n = mat2(lean.x, lean.y, -lean.y, lean.x) * (t.rg * 2. - 1.);
         vec3 surface = normalize(vec3(n, .75));
         float lit = smoothstep(-.35, 1., dot(surface, light));
         vec3 color = mix(vec3(.13, .15, .21), vec3(.7, .69, .67), lit);
-        color += vec3(.5, .62, .95) * heat * pow(1. - age, 14.);
-        float a = t.a * smoothstep(0., .04, age) * pow(1. - age, 1.7) * .36 * close;
+        color += vec3(.5, .62, .95) * heat * (1. - dark) * pow(1. - age, 14.);
+        color = mix(color, vec3(.13, .12, .12) + vec3(.26, .24, .22) * lit, dark); // soot: charcoal, still seen against black space
+        float a = t.a * smoothstep(0., .04, age) * pow(1. - age, 1.7) * (.36 + dark * .22) * close;
         if (a < .004) discard;
         gl_FragColor = vec4(color, a);
       }`,
@@ -86,12 +90,14 @@ export function createSmoke() {
   return {
     mesh,
     /** One new puff that has already been out for `late` seconds. */
-    add(at: Vector3, speed: Vector3, power: number, late: number) {
+    add(at: Vector3, speed: Vector3, power: number, late: number, sooty = 0) {
       const index = (turn = (turn + 1) % PUFFS);
       speeds[index].copy(speed);
       places.setXYZ(index, at.x + speed.x * late, at.y + speed.y * late, at.z + speed.z * late);
       sizes[index] = 0.85 + Math.random() * 0.4;
       facts.setXYZW(index, late / SMOKE_S, 0.1, Math.random() * 6.28, power);
+      soot.setX(index, sooty);
+      soot.needsUpdate = true;
     },
     update(dt: number) {
       const slow = Math.exp(-dt * 2.4);

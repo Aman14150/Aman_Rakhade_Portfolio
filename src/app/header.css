@@ -30,19 +30,21 @@
   .top-bar .section-nav-icon { display: none; }
   .top-bar .section-nav-link { padding-inline: .6rem; }
 }
+/* Phones: the menu button and the section links share one row. The theme button moves into the profile panel. */
 @media (max-width: 639px) {
   html { scroll-padding-top: 5.5rem; }
-  .top-bar { inset: .55rem .5rem auto; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; }
+  .top-bar { inset: .55rem .5rem auto; grid-template-columns: auto minmax(0, 1fr); gap: .35rem; }
+  .top-bar > .theme-toggle { display: none; }
   .portfolio-layout .top-bar .site-header { padding: .25rem; }
   .portfolio-layout .top-bar .header-nav-wrap { width: 100%; }
-  .top-bar :is(.profile-toggle, .theme-toggle) { width: 2.75rem; min-width: 0; height: 2.75rem; }
+  .top-bar .profile-toggle { width: 2.75rem; min-width: 0; height: 2.75rem; }
 }
-/* On narrow phones the links get their own line below the two buttons. */
 @media (max-width: 379px) {
-  html { scroll-padding-top: 7.4rem; }
-  .portfolio-layout { padding-top: 8rem; }
-  .top-bar { grid-template-columns: 1fr 1fr; }
-  .top-bar .site-header { grid-column: 1 / -1; grid-row: 2; }
+  html { scroll-padding-top: 5.5rem; }
+  .portfolio-layout { padding-top: 6.6rem; }
+  .top-bar .section-nav-icon { display: none; }
+  .top-bar .section-nav-link { min-height: 2.5rem; padding-inline: .1rem; font-size: .68rem; }
+  .top-bar .profile-toggle { width: 2.5rem; height: 2.5rem; }
 }
 
 /* Light and dark switch. */

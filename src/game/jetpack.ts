@@ -158,6 +158,7 @@ export function createJetpack(figure: Figure, wear: Texture) {
   let time = 0;
   let open = 0; // the wings, from 0 (folded) to 1
   let burn = 0; // the engines, from 0 (floating) to 1
+  const trickle = [0, 0]; // dark smoke still owed from each damaged booster while Nebo floats
 
   return {
     smoke: smoke.mesh,
@@ -166,8 +167,11 @@ export function createJetpack(figure: Figure, wear: Texture) {
       muzzles[side].kick = 1;
       return muzzles[side].gun.localToWorld(out.set(0, 0, 0.64));
     },
-    /** `power` runs from 0 (floating: small flames, wings folded, no smoke) to about 1.6 (full speed). `flight` is how Nebo moves. */
-    update(dt: number, power: number, flight: Vector3, calm: boolean) {
+    /**
+     * `power` runs from 0 (floating: small flames, wings folded, no smoke) to about 1.6 (full speed). `flight` is how Nebo moves.
+     * `worn` is how many boosters are damaged (0 to 2): they burn weaker and smoke dark. At 3 both flames are out.
+     */
+    update(dt: number, power: number, flight: Vector3, calm: boolean, worn = 0) {
       time += dt;
       if (!calm) clock.value = time % 1000;
       push.value = power;
@@ -181,9 +185,14 @@ export function createJetpack(figure: Figure, wear: Texture) {
         tip.position.x = side * (0.06 + 0.66 * clamp(ease * 1.7 - 0.7));
       }
       const flicker = calm ? 0 : Math.sin(time * 47) * 0.07 + Math.sin(time * 31) * 0.06;
+      // Owner's rule: nearly out of life (worn 3), the flames are out and only a little charcoal smoke is left.
+      const out = worn >= 3;
       flames.forEach(([long, short], index) => {
+        long.visible = short.visible = !out;
         // A small steady flame while Nebo floats, and a long one in flight.
-        const size = 0.34 + burn * (0.1 + power * 0.8) + (index ? flicker : -flicker) * (0.4 + burn * 0.6);
+        // A damaged booster sputters with about half a flame.
+        const weak = index < worn ? 0.55 + (calm ? 0 : Math.abs(Math.sin(time * 19 + index * 2)) * 0.15) : 1;
+        const size = (0.34 + burn * (0.1 + power * 0.8) + (index ? flicker : -flicker) * (0.4 + burn * 0.6)) * weak;
         long.scale.set(0.8 + power * 0.25, size, 0.8 + power * 0.25);
         short.scale.set(0.9, size * 0.95, 0.9);
       });
@@ -200,8 +209,12 @@ export function createJetpack(figure: Figure, wear: Texture) {
         for (let left = owed; left >= 1; left -= 1) {
           const part = Math.random();
           place.lerpVectors(from, past[index], part);
-          smoke.add(place, jitter(speed), Math.min(1, power), part * dt);
+          if (out && Math.random() < 0.78) continue; // a thin trail, not a cloud
+          smoke.add(place, out ? jitter(speed).multiplyScalar(0.6) : jitter(speed), out ? 0 : Math.min(1, power), part * dt, index < worn ? 0.9 : 0);
         }
+        // While floating, a damaged booster still leaks a thin line of dark smoke.
+        trickle[index] = index < worn && !on && !calm ? trickle[index] + dt * 12 : 0;
+        for (; trickle[index] >= 1; trickle[index] -= 1) smoke.add(from, jitter(speed.set(0, 0.6, 0)).multiplyScalar(0.5), 0, 0, 0.9);
         past[index].copy(from);
       });
       owed %= 1;

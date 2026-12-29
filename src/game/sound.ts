@@ -24,6 +24,13 @@ export const recipes = {
   /* Flying and exploring */
   skill: notes("sine", 0.2, 0.07, 0.24, 784, 988, 1319),
   ring: [{ wave: "noise", from: 300, to: 2400, length: 0.5, level: 0.5, rise: 0.2 }],
+  /** Boost: a jet lighting its afterburner, with the crack of the sound barrier. */
+  boost: [
+    { wave: "noise", from: 3600, to: 500, length: 0.18, level: 0.55 },
+    { wave: "sine", from: 120, to: 38, length: 0.45, level: 0.6 },
+    { wave: "noise", from: 260, to: 2200, at: 0.04, length: 1.1, level: 0.5, rise: 0.25 },
+    { wave: "sawtooth", from: 55, to: 95, at: 0.04, length: 1.0, level: 0.14, rise: 0.2 },
+  ],
   open: notes("sine", 0.2, 0.09, 0.26, 440, 659),
   leave: notes("sine", 0.18, 0.09, 0.22, 659, 440),
   machine: [{ wave: "sawtooth", from: 70, to: 180, length: 0.5, level: 0.22, rise: 0.1 }, { wave: "noise", from: 300, to: 900, length: 0.5, level: 0.3, rise: 0.1 }],
@@ -52,8 +59,9 @@ export const wantsSound = () => {
 export function createSound() {
   let on = false;
   let closed = false;
-  let audio: { context: AudioContext; out: GainNode; noise: AudioBuffer; engine: GainNode; tone: BiquadFilterNode } | null = null;
+  let audio: { context: AudioContext; out: GainNode; noise: AudioBuffer; engine: GainNode; tone: BiquadFilterNode; burner: GainNode } | null = null;
   let push = 0; // how hard the jetpack is working
+  let burning = false; // the boost's roar is on
   const last = new Map<SoundName, number>();
 
   const build = () => {
@@ -79,7 +87,31 @@ export function createSound() {
     engine.gain.value = 0;
     source.connect(tone).connect(engine).connect(out);
     source.start();
-    return { context, out, noise, engine, tone };
+    // The afterburner: a deep rumble under a rough roar, only while boosting.
+    const roar = context.createBufferSource();
+    roar.buffer = noise;
+    roar.loop = true;
+    roar.playbackRate.value = 0.7;
+    const band = context.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 520;
+    band.Q.value = 0.6;
+    const rumble = context.createOscillator();
+    rumble.type = "sawtooth";
+    rumble.frequency.value = 48;
+    const low = context.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 220;
+    const rumbleLevel = context.createGain();
+    rumbleLevel.gain.value = 0.35;
+    const burner = context.createGain();
+    burner.gain.value = 0;
+    roar.connect(band).connect(burner);
+    rumble.connect(low).connect(rumbleLevel).connect(burner);
+    burner.connect(out);
+    roar.start();
+    rumble.start();
+    return { context, out, noise, engine, tone, burner };
   };
 
   /** Browsers start audio only after a press, and stop it for phone calls and hidden pages. */
@@ -173,10 +205,15 @@ export function createSound() {
       return true;
     },
     /** The jetpack's hum, from 0 (floating) to 1 (full speed). */
-    engine(power: number) {
-      if (!audio || Math.abs(power - push) < 0.02 && (power > 0 || push === 0)) return;
-      push = power;
+    engine(power: number, boost = false) {
+      if (!audio) return;
       const now = audio.context.currentTime;
+      if (boost !== burning) {
+        burning = boost;
+        audio.burner.gain.setTargetAtTime(boost ? 0.3 : 0, now, boost ? 0.08 : 0.25);
+      }
+      if (Math.abs(power - push) < 0.02 && (power > 0 || push === 0)) return;
+      push = power;
       audio.engine.gain.setTargetAtTime(power * 0.16, now, 0.09);
       audio.tone.frequency.setTargetAtTime(160 + power * 620, now, 0.12);
     },

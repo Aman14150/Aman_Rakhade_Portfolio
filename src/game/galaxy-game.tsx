@@ -1,14 +1,14 @@
 "use client";
 
 import "./game.css";
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Check, Crosshair, Download, Heart, Mail, Play, RotateCcw, Shield, Sparkles, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { ArrowRight, ArrowUpRight, Check, Crosshair, DoorOpen, Download, Heart, Mail, Maximize, Minimize, Play, RotateCcw, Shield, Sparkles, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { profile, projects, type ProjectId } from "@/data/portfolio";
 import { CALM_S, LIFE } from "@/game/battle";
+import { GameLoader } from "@/game/game-loader";
 import type { Battle } from "@/game/invaders";
 import { listOf, planets, projectOf, skillStars } from "@/game/planets";
 import { createSound, wantsSound, type Sound } from "@/game/sound";
-import { defenceOf, eitherOf, newsOf, threatOf, titleOf } from "@/game/threats";
 import type { World } from "@/game/world";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -16,7 +16,25 @@ const KEYS: Record<string, "left" | "right" | "up" | "down" | "boost" | "fire"> 
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
   ShiftLeft: "boost", ShiftRight: "boost", Space: "fire",
 };
-const STICK = 46; // how far the touch stick moves, in pixels
+const STICK = 40; // how far the touch stick moves, in pixels
+/** A finger that moves this far is looking around, not tapping. */
+const DRAG_PX = 8;
+
+type Full = { request?: () => Promise<void>; exit?: () => Promise<void>; element: () => Element | null; able: boolean };
+/** Full screen, including the older Safari names. iPhones only let videos go full screen, so there the button is left out. */
+function fullScreen(target: HTMLElement | null): Full {
+  type Old = { webkitRequestFullscreen?: () => Promise<void>; webkitExitFullscreen?: () => Promise<void>; webkitFullscreenElement?: Element | null; webkitFullscreenEnabled?: boolean };
+  const page = document as Document & Old;
+  const node = target as (HTMLElement & Old) | null;
+  const native = node !== null && typeof node.requestFullscreen === "function";
+  const older = node !== null && typeof node.webkitRequestFullscreen === "function";
+  return {
+    able: Boolean(page.fullscreenEnabled || page.webkitFullscreenEnabled) && (native || older),
+    request: node ? () => (native ? node.requestFullscreen({ navigationUI: "hide" }) : node.webkitRequestFullscreen?.() ?? Promise.resolve()) : undefined,
+    exit: () => (typeof page.exitFullscreen === "function" ? page.exitFullscreen() : page.webkitExitFullscreen?.() ?? Promise.resolve()),
+    element: () => page.fullscreenElement ?? page.webkitFullscreenElement ?? null,
+  };
+}
 
 /** What the visitor has done so far. Kept until the page is reloaded, so the game can be closed and opened again. */
 const progress = { visited: new Set<number>(), found: new Set<number>(), invited: false, tally: { round: 0, score: 0 }, best: 0, ended: false };
@@ -45,6 +63,7 @@ function HoldButton({ className, label, onHold, children }: { className: string;
 
 export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   const topRow = useRef<HTMLDivElement>(null);
@@ -76,11 +95,15 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
   const [life, setLife] = useState({ now: LIFE, hits: 0 });
   /** The points at the moment Nebo ran out of life, or null while the game goes on. */
   const [over, setOver] = useState<{ score: number; planets: number; record: boolean; best: number } | null>(null);
-  const lock = useRef<HTMLSpanElement>(null);
-  const arrow = useRef<HTMLSpanElement>(null);
+  const aim = useRef<HTMLSpanElement>(null);
   const overPanel = useRef<HTMLElement>(null);
   const held = useRef(new Set<string>()); // keys
   const stickFinger = useRef<number | null>(null);
+  const [stickHeld, setStickHeld] = useState(false);
+  /** The finger that looks around by dragging on the view, where it was, and whether it has really moved. */
+  const lookFinger = useRef<{ id: number; x: number; start: number; dragged: boolean } | null>(null);
+  const dragged = useRef(false); // the last touch looked around, so its click must not fly anywhere
+  const [full, setFull] = useState({ able: false, on: false });
   /** Stops the shot that a press on an invader started. */
   const endPress = useRef<(() => void) | null>(null);
   /** The last press was a shot, so the click that follows must not fly anywhere. */
@@ -123,6 +146,26 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
     setSoundOn(false);
     say("This browser can't play sound.");
   }, [say]);
+
+  /* ---------- Full screen, on any screen that allows it ---------- */
+  useEffect(() => {
+    const element = frame.current;
+    const screen = fullScreen(element);
+    const onChange = () => setFull({ able: screen.able, on: screen.element() === element });
+    onChange();
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+      if (element && screen.element() === element) void screen.exit?.().catch(() => undefined);
+    };
+  }, []);
+  const toggleFull = useCallback(() => {
+    const screen = fullScreen(frame.current);
+    const leave = screen.element() === frame.current;
+    void (leave ? screen.exit?.() : screen.request?.())?.catch(() => undefined);
+  }, []);
 
   /* ---------- Open the window and build the world ---------- */
   useEffect(() => {
@@ -170,6 +213,8 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
       held.current.clear();
       endPress.current?.();
       stickFinger.current = null; // the old stick may never hear that finger lift
+      lookFinger.current = null;
+      setStickHeld(false);
       if (knob.current) knob.current.style.transform = "";
       if (progress.ended) Object.assign(progress, { ended: false, tally: { round: 0, score: 0 } });
       setScore({ total: progress.tally.score, combo: 0 });
@@ -196,13 +241,12 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
           canvas,
           planetLabels: planetLabels.current,
           skillLabels: skillLabels.current,
-          lock: lock.current,
-          arrow: arrow.current,
+          aim: aim.current,
           visited: progress.visited,
           found: progress.found,
           tally: progress.tally,
           calm: motion.matches,
-          sound: { play: (name, how) => sound.current?.play(name, how), engine: (power) => sound.current?.engine(power) },
+          sound: { play: (name, how) => sound.current?.play(name, how), engine: (power, boost) => sound.current?.engine(power, boost) },
           events: {
             onDock: (planet) => {
               if (planet !== null) {
@@ -252,10 +296,8 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
               setInvite(false);
               setNote(null);
             },
-            onWon: ({ planet, round }) => {
-              const { name } = planets[planet];
-              say(`${name} is safe! Tip: ${threatOf(round).how}.`);
-            },
+            // Owner's rule: no explanations of the attack, so only the good news.
+            onWon: ({ planet }) => say(`${planets[planet].name} is safe!`),
           },
         });
         await made.ready;
@@ -326,7 +368,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
   }, [close]);
   const flyTo = useCallback((index: number) => {
     setInvite(false);
-    if (live.current.battle?.planet === index) say("Follow the red arrow");
+    if (live.current.battle?.planet === index) say("Follow the red glow at the edge of the screen");
     world.current?.flyTo(index);
   }, [say]);
   const open = useCallback((index: number) => world.current?.open(index), []);
@@ -349,7 +391,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
     const next = world.current?.next() ?? null;
     if (next !== null) flyTo(next);
     else if (live.current.docked !== null) world.current?.leave();
-    else say("Follow the red arrow"); // the only planet left is under attack
+    else say("Follow the red glow at the edge of the screen"); // the only planet left is under attack
   }, [flyTo, say]);
   const openOnPage = (id: ProjectId) => {
     leaving.current = true;
@@ -438,28 +480,48 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
     const y = event.clientY - box.top - box.height / 2;
     const length = Math.max(STICK, Math.hypot(x, y));
     const [across, up] = [x / length, -y / length];
-    world.current?.steer({
-      turn: Math.abs(across) < 0.12 ? 0 : across,
-      thrust: up < -0.55 ? up : Math.max(0, up, Math.abs(across) * 0.6),
-    });
+    // The stick moves every way: up and down fly forward and back, left and right slide sideways and turn a little.
+    // Looking around properly is done by dragging a finger across the screen.
+    const side = Math.abs(across) < 0.12 ? 0 : across;
+    world.current?.steer({ thrust: Math.abs(up) < 0.12 ? 0 : up, strafe: side, turn: side * 0.35 });
     if (knob.current) knob.current.style.transform = `translate(${across * STICK}px, ${-up * STICK}px)`;
   };
   const takeStick = (event: PointerEvent<HTMLDivElement>) => {
     if (stickFinger.current !== null) return;
     stickFinger.current = event.pointerId;
     event.currentTarget.setPointerCapture(event.pointerId);
+    setStickHeld(true);
     moveStick(event);
   };
   const dropStick = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== stickFinger.current) return;
     stickFinger.current = null;
-    world.current?.steer({ turn: 0, thrust: 0 });
+    setStickHeld(false);
+    world.current?.steer({ turn: 0, thrust: 0, strafe: 0 });
     if (knob.current) knob.current.style.transform = "";
   };
-  // Pressing on an invader fires, for as long as the press lasts.
+  /* A finger on the view (not on a button) looks around as it drags, standing still or while the stick flies. */
+  const startLook = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" || lookFinger.current || !(event.target instanceof HTMLCanvasElement)) return;
+    lookFinger.current = { id: event.pointerId, x: event.clientX, start: event.clientX, dragged: false };
+    dragged.current = false;
+  };
+  const moveLook = (event: PointerEvent<HTMLDivElement>) => {
+    const finger = lookFinger.current;
+    if (!finger || event.pointerId !== finger.id) return;
+    if (!finger.dragged && Math.abs(event.clientX - finger.start) < DRAG_PX) return;
+    finger.dragged = dragged.current = true;
+    world.current?.look(event.clientX - finger.x);
+    finger.x = event.clientX;
+  };
+  const endLook = (event: PointerEvent<HTMLDivElement>) => {
+    if (lookFinger.current?.id === event.pointerId) lookFinger.current = null;
+  };
+  // Pressing on something in the sight fires, for as long as the press lasts.
   const pressView = (event: PointerEvent<HTMLDivElement>) => {
+    startLook(event);
     if (endPress.current) return; // another finger is already firing
-    shot.current = event.button === 0 && event.target instanceof HTMLCanvasElement && (world.current?.foeAt(event.clientX, event.clientY) ?? false);
+    shot.current = event.button === 0 && event.target instanceof HTMLCanvasElement && (world.current?.targetAt(event.clientX, event.clientY) ?? false);
     if (!shot.current) return;
     world.current?.aimAt(event.clientX, event.clientY);
     world.current?.steer({ fire: true });
@@ -480,16 +542,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
 
   const planet = docked === null ? null : planets[docked];
   const paused = docked !== null || !moved;
-  /** In the middle of the top bar: how long there is left to explore. It stands still while a project is open. */
-  const timer = (
-    <p className="game-wait" role="timer" data-soon={wait === null || wait <= 5} data-paused={paused} title={wait === null ? "A planet is under attack" : paused ? "The countdown is paused" : "Time until the next attack"}>
-      <span>{wait === null ? "Attack!" : paused ? "Paused" : "Attack in"}</span>
-      <b>{wait === null ? <Crosshair size={18} aria-hidden="true" /> : `${wait}s`}</b>
-    </p>
-  );
   const project = planet && projectOf(planet);
-  const threat = battle && threatOf(battle.round);
-  const defence = threat && defenceOf(threat, new Set(found));
   const fighting = battle !== null && battle.near && !battle.side;
   const left = planets.length - visited.length;
   const unblur = (event: { detail: number; currentTarget: HTMLElement }) => { if (event.detail > 0) event.currentTarget.blur(); };
@@ -519,15 +572,22 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
         goBack();
       }}
     >
+      {/* Browsers won't put a dialog itself in full screen, so this frame inside it goes full screen instead. */}
+      <div ref={frame} className="game-frame">
       <div
         ref={holder}
         className="game-view"
         inert={over !== null}
-        data-battle={battle !== null && docked === null}
-        onPointerMove={(event) => { if (event.pointerType === "mouse") world.current?.aimAt(event.clientX, event.clientY); }}
+        data-aim={state === "ready" && docked === null && over === null}
+        onPointerMove={(event) => {
+          if (event.pointerType === "mouse") world.current?.aimAt(event.clientX, event.clientY);
+          else moveLook(event);
+        }}
         onPointerDown={pressView}
+        onPointerUp={endLook}
+        onPointerCancel={endLook}
         onClick={(event) => {
-          if (shot.current || !(event.target instanceof HTMLCanvasElement) || docked !== null) return;
+          if (shot.current || dragged.current || !(event.target instanceof HTMLCanvasElement) || docked !== null) return;
           const hit = world.current?.planetAt(event.clientX, event.clientY) ?? null;
           if (hit !== null) choose(hit);
         }}
@@ -542,15 +602,17 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
           {skillStars.map((item, index) => (
             <span key={item.name} ref={(node) => { skillLabels.current[index] = node; }} className="game-skill" style={{ "--tone": item.color } as CSSProperties}>{item.name}</span>
           ))}
-          <span ref={lock} className="game-lock" />
-          <span ref={arrow} className="game-arrow"><ArrowRight size={32} strokeWidth={2.75} /></span>
+          <span ref={aim} className="game-aim" data-locked="false" data-pulse="b"><i /></span>
         </div>
       </div>
 
-      <p className="sr-only" aria-live="assertive">{battle && threat ? `${newsOf(threat)} ${planets[battle.planet].name}! ${threat.what}` : ""}</p>
+      {/* Red light at the edges of the screen while a planet is under attack: brighter on the side the attackers are. */}
+      {battle && docked === null && !over ? <div className="game-alert" aria-hidden="true" data-side={battle.side ?? "both"} data-near={fighting} /> : null}
+
+      <p className="sr-only" aria-live="assertive">{battle ? `${battle.name} on ${planets[battle.planet].name}!` : ""}</p>
       <p className="sr-only" aria-live="polite">{project && phase === "done" ? `Result: ${project.impact}` : ""}</p>
 
-      {state === "loading" ? <p className="game-message" role="status">Waking up the galaxy…</p> : null}
+      {state === "loading" || state === "ready" ? <GameLoader key={attempt} ready={state === "ready"} /> : null}
       {state === "failed" || state === "no3d" ? (
         <div className="game-message" role="alert">
           <h2>{state === "no3d" ? "3D graphics are turned off" : "The game didn't start"}</h2>
@@ -568,42 +630,51 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
           {score.total ? <span className="game-score"><b>{score.total}</b><span className="game-word"> points</span>{score.combo > 1 ? <em key={score.combo}>×{Math.min(5, score.combo)}</em> : null}</span> : null}
         </p>
         {state === "ready" ? (
+          // Only the countdown sits in the middle of the top bar now.
+          <p className="game-wait" role="timer" data-soon={wait === null || wait <= 5} data-paused={paused} title={wait === null ? "A planet is under attack" : paused ? "The countdown is paused" : "Time until the next attack"}>
+            <span>{wait === null ? "Attack!" : paused ? "Paused" : "Attack in"}</span>
+            <b>{wait === null ? <Crosshair size={18} aria-hidden="true" /> : `${wait}s`}</b>
+          </p>
+        ) : null}
+        <div className="game-corner">
+          {full.able ? (
+            <button type="button" className="game-full" aria-pressed={full.on} aria-label="Full screen" data-tip={full.on ? "Leave full screen" : "Full screen"} onClick={(event) => { unblur(event); toggleFull(); }}>
+              {full.on ? <Minimize size={18} aria-hidden="true" /> : <Maximize size={18} aria-hidden="true" />}
+            </button>
+          ) : null}
+          <button type="button" role="switch" aria-checked={soundOn} aria-label="Sound" data-tip={`Sound ${soundOn ? "on" : "off"} (M)`} className="game-sound" onClick={(event) => { unblur(event); void toggleSound(); }}>
+            {soundOn ? <Volume2 size={19} aria-hidden="true" /> : <VolumeX size={19} aria-hidden="true" />}
+          </button>
+          <button type="button" className="game-exit" aria-label="Exit game" data-tip="Exit game" onClick={close}><DoorOpen size={19} aria-hidden="true" /></button>
+        </div>
+        {state === "ready" ? (
+          // For keyboards and screen readers only: it shows up when it gets the focus, and stays out of the way otherwise.
           <nav className="game-map" aria-label="Fly to a planet">
             {planets.map((item, index) => (
-              <Fragment key={item.id}>
-                {index === planets.length / 2 ? timer : null}
-                <button
-                  type="button"
-                  title={item.name}
-                  aria-label={`${item.name}${visited.includes(index) ? ", visited" : ""}${battle?.planet === index ? ", under attack" : ""}`}
-                  aria-current={docked === index ? "location" : undefined}
-                  data-target={target === index}
-                  data-attack={battle?.planet === index}
-                  style={{ "--from": item.colors[1], "--to": item.colors[0], "--deep": item.colors[2] } as CSSProperties}
-                  onClick={(event) => { unblur(event); choose(index); }}
-                >
-                  <i>{visited.includes(index) ? <Check size={14} strokeWidth={3.5} aria-hidden="true" /> : null}</i>
-                </button>
-              </Fragment>
+              <button
+                key={item.id}
+                type="button"
+                title={item.name}
+                aria-label={`${item.name}${visited.includes(index) ? ", visited" : ""}${battle?.planet === index ? ", under attack" : ""}`}
+                aria-current={docked === index ? "location" : undefined}
+                data-attack={battle?.planet === index}
+                style={{ "--from": item.colors[1], "--to": item.colors[0], "--deep": item.colors[2] } as CSSProperties}
+                onClick={(event) => { unblur(event); choose(index); }}
+              >
+                <i>{visited.includes(index) ? <Check size={14} strokeWidth={3.5} aria-hidden="true" /> : null}</i>
+              </button>
             ))}
           </nav>
         ) : null}
-        <div className="game-corner">
-          <button type="button" role="switch" aria-checked={soundOn} aria-label="Sound" title={`Turn sound ${soundOn ? "off" : "on"} (M)`} className="game-sound" onClick={(event) => { unblur(event); void toggleSound(); }}>
-            {soundOn ? <Volume2 size={19} aria-hidden="true" /> : <VolumeX size={19} aria-hidden="true" />}<span>Sound</span>
-          </button>
-          <button type="button" className="game-exit" aria-label="Exit game" onClick={close}><X size={17} aria-hidden="true" /><span>Exit<span className="game-exit-more"> game</span></span></button>
-        </div>
       </div>
 
       <div className="game-news">
-        {battle && threat && docked === null && !over ? (
+        {battle && docked === null && !over ? (
           <section className="game-battle" key={`${battle.round}`} aria-label="Attack" data-lost={battle.shield <= 0}>
-            <p className="game-battle-title">{titleOf(threat)}</p>
+            <p className="game-battle-title">{battle.name}</p>
             <div className="game-shield" role="meter" aria-label="Shield" aria-valuemin={0} aria-valuemax={100} aria-valuenow={battle.shield}>
               <Shield size={17} aria-hidden="true" /><i><b style={{ transform: `scaleX(${battle.shield / 100})` }} /></i><span>{battle.left}<span className="sr-only"> attackers left</span></span>
             </div>
-            <p className="game-battle-way" data-ready={defence !== null} title={defence ? `${defence} makes your laser hit twice as hard` : "Collect one of these skills to hit twice as hard"}><Zap size={15} aria-hidden="true" /><span className="sr-only">{defence ? "Double power from " : "For double power, collect "}</span>{defence ?? eitherOf(threat.skills)}</p>
           </section>
         ) : null}
         <div className="game-note" role="status">{note ? <p key={note.id}>{note.text}</p> : null}</div>
@@ -637,13 +708,10 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
                 <a href={`${BASE}${profile.resume}`} download><Download size={17} aria-hidden="true" />Resume</a>
               </div>
             </section>
-          ) : fighting ? (battle.round === 0 ? <p className="game-help"><span className="game-help-keys">Aim with the mouse, hold <kbd>Space</kbd> to fire</span><span className="game-help-touch">Hold the red button to fire</span></p> : null) : (
+          ) : fighting ? (battle.round === 0 ? <p className="game-help"><span className="game-help-keys">Get an attacker in the sight, hold <kbd>Space</kbd> to fire</span><span className="game-help-touch">Get an attacker in the sight, hold the red button</span></p> : null) : (
             <>
-              {!moved && target === null && beside === null ? <p className="game-help"><span className="game-help-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to fly, <kbd>Shift</kbd> to speed up, <kbd>Space</kbd> to fire.</span><span className="game-help-touch">Use the stick to fly.</span> Or tap a planet and Nebo takes you there.</p> : null}
+              {!moved && target === null && beside === null ? <p className="game-help"><span className="game-help-keys"><kbd>W</kbd><kbd>S</kbd> to fly, <kbd>A</kbd><kbd>D</kbd> to turn, <kbd>Shift</kbd> to speed up, <kbd>Space</kbd> to fire.</span><span className="game-help-touch">Stick to fly, drag the screen to look around.</span> Or tap a planet.</p> : null}
               {beside !== null && target === null ? <button type="button" className="game-next game-main" onClick={(event) => { unblur(event); open(beside); }}>Open {planets[beside].name}<kbd>E</kbd></button> : null}
-              <button type="button" className="game-next" onClick={(event) => { unblur(event); goNext(); }} disabled={target !== null || left === 0}>
-                {target !== null ? `Flying to ${planets[target].name}` : left ? <>Next planet<ArrowRight size={17} aria-hidden="true" /></> : "Every planet visited"}
-              </button>
             </>
           )}
         </div>
@@ -653,6 +721,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
         <div className="game-touch" hidden={docked !== null || over !== null}>
           <div
             className="game-stick"
+            data-held={stickHeld}
             aria-hidden="true"
             onPointerDown={takeStick}
             onPointerMove={moveStick}
@@ -702,6 +771,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
           <p className="game-small">A simplified demo with made-up data.</p>
         </section>
       ) : null}
+      </div>
     </dialog>
   );
 }

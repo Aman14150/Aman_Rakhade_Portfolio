@@ -5,7 +5,11 @@ import { ARRIVE, MAP, planets, START } from "@/game/planets";
 import { rockShape } from "@/game/space";
 
 /** Nebo's own size, when something flies into it. */
-const BODY = 0.75;
+const BODY = 0.65;
+/** Owner's rule: a blown-up asteroid falls apart into pieces that drift out slowly in every direction and are gone after 3 seconds. */
+const SHARD_S = 3;
+/** The last part of that, in which the pieces shrink away. */
+const SHRINK_S = 0.7;
 /** Nothing drifts this close to the place where the game starts. */
 const QUIET = 24;
 
@@ -30,11 +34,56 @@ export function createMeteors(small: boolean, grit: Texture, calm: boolean) {
       at: new Vector3(MAP.x + Math.sin(angle) * out, 0, MAP.z + Math.cos(angle) * out),
       speed: new Vector3(Math.sin(way) * pace, 0, Math.cos(way) * pace),
       size: 0.55 + Math.random() ** 2 * 1.25, lift: (Math.random() - 0.5) * 1.2, spin: new Vector3().randomDirection(), turn: Math.random() * 6, wait: 0,
+      /** Laser hits taken, and how long until a blown-up rock drifts in again. */
+      hits: 0, gone: 0,
     };
   });
   const matrix = new Matrix4();
   const turned = new Quaternion();
   const scale = new Vector3();
+
+  // The pieces of blown-up asteroids: one shared set, used again and again.
+  const shardShape = rockShape(0);
+  const shardCount = small ? 48 : 96;
+  const shardMesh = new InstancedMesh(shardShape, stone, shardCount);
+  shardMesh.frustumCulled = false;
+  const shards = Array.from({ length: shardCount }, (_, index) => {
+    shardMesh.setColorAt(index, tone);
+    shardMesh.setMatrixAt(index, matrix.makeScale(0, 0, 0));
+    return { from: new Vector3(), way: new Vector3(), drift: new Vector3(), spin: new Vector3(1, 0, 0), turn: 0, size: 0, age: SHARD_S };
+  });
+  let shardTurn = 0;
+  const place = new Vector3();
+  /** Breaks a rock into pieces that fly out like a ball growing from its middle, quick at first and slower and slower. */
+  const shatter = (rock: (typeof rocks)[number]) => {
+    const pieces = Math.round((calm ? 6 : 10) + rock.size * (calm ? 2 : 5));
+    for (let piece = 0; piece < pieces; piece += 1) {
+      const shard = shards[(shardTurn = (shardTurn + 1) % shardCount)];
+      shard.way.randomDirection();
+      shard.from.copy(rock.at).addScaledVector(shard.way, rock.size * 0.35);
+      // How far it gets in the end: a small ball around where the rock was.
+      shard.way.multiplyScalar(rock.size * (1.4 + Math.random() * 1.6));
+      shard.drift.copy(rock.speed).multiplyScalar(0.35);
+      shard.spin.randomDirection();
+      shard.turn = Math.random() * 6;
+      shard.size = rock.size * (0.2 + Math.random() * 0.24);
+      shard.age = 0;
+    }
+  };
+  const moveShards = (dt: number) => {
+    for (let index = 0; index < shardCount; index += 1) {
+      const shard = shards[index];
+      if (shard.age >= SHARD_S) continue;
+      shard.age = Math.min(SHARD_S, shard.age + dt);
+      const part = shard.age / SHARD_S;
+      const out = 1 - (1 - part) ** 3; // slow motion: the pieces ease out and nearly stop
+      shard.turn += dt * (calm ? 0.2 : 0.9) * (1 - part * 0.6);
+      place.copy(shard.from).addScaledVector(shard.way, out).addScaledVector(shard.drift, shard.age);
+      const shrink = Math.min(1, (SHARD_S - shard.age) / SHRINK_S);
+      shardMesh.setMatrixAt(index, matrix.compose(place, turned.setFromAxisAngle(shard.spin, shard.turn), scale.setScalar(shard.size * shrink)));
+    }
+    shardMesh.instanceMatrix.needsUpdate = true;
+  };
   /** Slides a rock round a circle. */
   const keepOff = (at: Vector3, x: number, z: number, room: number, share: number) => {
     const [dx, dz] = [at.x - x, at.z - z];
@@ -47,12 +96,25 @@ export function createMeteors(small: boolean, grit: Texture, calm: boolean) {
 
   return {
     mesh,
+    shards: shardMesh,
     /** `flying` is true while the visitor steers. Gives back the life that a crash costs and the way Nebo is thrown, or null. */
     update(dt: number, nebo: Vector3, flying: boolean): { loss: number; at: Vector3; away: Vector3 } | null {
       let crash: { loss: number; at: Vector3; away: Vector3 } | null = null;
       const soft = 1 - Math.exp(-3 * dt);
+      moveShards(dt);
       rocks.forEach((rock, index) => {
         const { at, speed, size } = rock;
+        if (rock.gone > 0) {
+          rock.gone -= dt;
+          if (rock.gone > 0) {
+            mesh.setMatrixAt(index, matrix.makeScale(0, 0, 0));
+            return;
+          }
+          // Back in from the far side of the map, away from Nebo.
+          const angle = Math.atan2(nebo.x - MAP.x, nebo.z - MAP.z) + Math.PI + (Math.random() - 0.5) * 1.6;
+          at.set(MAP.x + Math.sin(angle) * (MAP.radius - 2), nebo.y, MAP.z + Math.cos(angle) * (MAP.radius - 2));
+          rock.hits = 0;
+        }
         at.addScaledVector(speed, dt);
         rock.wait = Math.max(0, rock.wait - dt);
         // Out on one side of the map, back in on the other.
@@ -75,6 +137,24 @@ export function createMeteors(small: boolean, grit: Texture, calm: boolean) {
       mesh.instanceMatrix.needsUpdate = true;
       return crash;
     },
-    dispose() { mesh.dispose(); },
+    /** Asteroids the laser can lock on to. */
+    targets: () => rocks.flatMap((rock, index) => (rock.gone > 0 ? [] : [{ index, at: rock.at, size: rock.size }])),
+    /** One laser hit. Returns true when the rock breaks apart. */
+    hit(index: number, needed: number) {
+      const rock = rocks[index];
+      if (!rock || rock.gone > 0) return false;
+      rock.hits += 1;
+      if (rock.hits < needed) return false;
+      rock.gone = 6 + Math.random() * 6;
+      shatter(rock);
+      return true;
+    },
+    /** How big a rock is, for the size of the flash when it breaks. */
+    sizeOf: (index: number) => rocks[index]?.size ?? 1,
+    dispose() {
+      mesh.dispose();
+      shardMesh.dispose();
+      shardShape.dispose();
+    },
   };
 }

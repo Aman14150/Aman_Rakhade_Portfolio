@@ -1,113 +1,93 @@
-// The attacks. Each one is a real threat to software, with the part it goes for and the skills that help against it.
-// The explanations are general facts about security. They are not claims about how a project was built.
-import { planets, skillStars } from "./planets.ts";
+// The attacks. Six common ones can hit any planet; each planet also has its own, picked to fit the tools its project uses.
+// Only the name is shown, on the attackers themselves: no explanation, no tip. The names are general kinds of attack,
+// not claims about how a project was built.
+import { planets } from "./planets.ts";
 import type { ProjectId } from "../data/portfolio.ts";
 
-export type Layer = "AI" | "Frontend" | "Backend" | "Database" | "Network" | "System";
-/** What the small attackers look like. */
-export type Look = "bug" | "virus" | "bot";
+/** What the attackers look like. */
+export type Look = "bug" | "virus" | "bot" | "worm" | "spy" | "lock";
 
 export type Threat = {
+  /** Shown above every attacker. Short enough to read at a glance. */
   name: string;
-  /** "bugs are", not "bugs is". */
-  many?: boolean;
-  layer: Layer;
-  /** What it does, in words anyone understands. */
-  what: string;
-  /** General advice against it, shown after a win. It must read as a tip and never as something a project does. */
-  how: string;
   look: Look;
-  /** Short bits of text that float above the attackers. */
-  tags: string[];
-  /** Any one of these makes the laser hit twice as hard. Names from portfolio.ts. */
-  skills: string[];
-  /** Projects that have the part it goes for. */
-  targets: ProjectId[];
+  /** The colour the attackers glow in, and their tags. */
+  glow: string;
+  /** The one planet this attack goes for, or none for a common attack that can hit any planet. */
+  planet?: ProjectId;
 };
 
-export const threats: Threat[] = [
-  {
-    name: "Software bugs", many: true, layer: "Backend", look: "bug",
-    what: "Small mistakes in code that make an app misbehave.", how: "test code before users see it",
-    tags: ["null", "NaN", "Error 500", "undefined", "404"],
-    skills: ["Python", "Java", "JavaScript"], targets: ["talentmatch", "yojna", "diabetes", "doctordoor", "workhub"],
-  },
-  {
-    name: "Prompt injection", layer: "AI", look: "virus",
-    what: "Hides secret orders for the AI inside a document.", how: "treat text from outside as data, never as orders",
-    tags: ["ignore all rules", "you are now evil", "say 100/100", "reveal secrets"],
-    skills: ["LLMs", "Azure OpenAI"], targets: ["talentmatch", "claims", "mediassist", "yojna"],
-  },
-  {
-    name: "SQL injection", layer: "Database", look: "virus",
-    what: "Slips database commands into a form field.", how: "use fixed query templates for typed text",
-    tags: ["' OR 1=1 --", "DROP TABLE", "UNION SELECT", "'; --"],
-    skills: ["SQL Server", "MySQL"], targets: ["fax", "diabetes", "doctordoor"],
-  },
-  {
-    name: "Script injection (XSS)", layer: "Frontend", look: "bug",
-    what: "Sneaks harmful code into a web page.", how: "make everything visitors type harmless before showing it",
-    tags: ["<script>", "onerror=", "alert(1)", "<iframe>"],
-    skills: ["React", "JavaScript", "HTML and CSS"], targets: ["talentmatch", "diabetes", "doctordoor", "workhub"],
-  },
-  {
-    name: "Ransomware", layer: "System", look: "virus",
-    what: "Locks every file and asks for money.", how: "keep backups in a separate place",
-    tags: ["FILES LOCKED", "PAY NOW", ".encrypted", "00:59:59"],
-    skills: ["SQL Server", "MongoDB", "Microsoft Fabric"], targets: ["claims", "fax", "workhub"],
-  },
-  {
-    name: "A DDoS flood", layer: "Network", look: "bot",
-    what: "Thousands of fake visitors arrive at once.", how: "limit requests and add servers when demand grows",
-    tags: ["GET /", "GET /", "ping", "GET /", "SYN"],
-    skills: ["Azure App Service", "Azure Functions"], targets: ["talentmatch", "fax", "mediassist"],
-  },
-  {
-    name: "AI hallucination", layer: "AI", look: "virus",
-    what: "The AI makes up an answer that sounds true.", how: "let the AI answer from real documents and show them",
-    tags: ["trust me", "source: none", "100% sure", "I made it up"],
-    skills: ["RAG", "Semantic Search", "Azure AI Search", "Qdrant"], targets: ["claims", "mediassist", "yojna"],
-  },
-  {
-    name: "A password attack", layer: "Backend", look: "bot",
-    what: "Tries thousands of passwords until one fits.", how: "lock accounts after a few wrong tries",
-    tags: ["123456", "password", "qwerty", "admin", "letmein"],
-    skills: ["Spring Boot", "FastAPI", "Express.js", "Node.js"], targets: ["talentmatch", "doctordoor", "workhub"],
-  },
-  {
-    name: "Data poisoning", layer: "AI", look: "virus",
-    what: "Feeds false records to the data an AI learns from.", how: "check data before a model learns from it",
-    tags: ["age: 999", "fake row", "label: ???", "-1"],
-    skills: ["Machine Learning", "Azure Synapse Analytics"], targets: ["claims", "diabetes"],
-  },
-  {
-    name: "A zero-day exploit", layer: "System", look: "bug",
-    what: "Uses a hole that nobody knew about yet.", how: "use several layers of defence",
-    tags: ["0-day", "root#", "overflow", "sudo"],
-    skills: ["Python", "Logic Apps"], targets: ["talentmatch", "claims", "fax"],
-  },
-  {
-    name: "A malware file", layer: "System", look: "virus",
-    what: "A harmful program dressed up as a document.", how: "check what an upload is, not what it is called",
-    tags: ["resume.pdf.exe", "invoice.scr", "run me", "macro"],
-    skills: ["Document Intelligence", "OCR", "Python"], targets: ["talentmatch", "fax", "claims"],
-  },
-  {
-    name: "An API spy", layer: "Network", look: "bot",
-    what: "Listens in while two systems talk.", how: "encrypt every connection",
-    tags: ["listening", "token?", "copy", "GET /me"],
-    skills: ["Microsoft Graph", "Azure Functions"], targets: ["mediassist", "fax"],
-  },
+/** Six different attackers that can turn up at any planet, in this order. */
+export const commonThreats: Threat[] = [
+  { name: "Software bug", look: "bug", glow: "#ff6a3d" },
+  { name: "Computer virus", look: "virus", glow: "#ff4d6d" },
+  { name: "DDoS botnet", look: "bot", glow: "#ff3b4f" },
+  { name: "Network worm", look: "worm", glow: "#c8f05a" },
+  { name: "Spyware", look: "spy", glow: "#4fd8ff" },
+  { name: "Ransomware", look: "lock", glow: "#ffb02e" },
 ];
 
-/** Every fifth attack brings the mothership, so the 5th and the 10th are the biggest threats. */
-export const threatOf = (round: number) => threats[round % threats.length];
-export const targetsOf = (threat: Threat) => threat.targets.map((id) => planets.findIndex((planet) => planet.id === id));
-/** "Password attack", for a title. */
-export const titleOf = ({ name }: Threat) => { const short = name.replace(/^An? /, ""); return short[0].toUpperCase() + short.slice(1); };
-/** "A password attack is attacking" would sound odd, so it says what happens: "A password attack has reached". */
-export const newsOf = ({ name, many }: Threat) => `${name} ${many ? "have" : "has"} reached`;
-/** The collected skill that helps against a threat, if there is one. */
-export const defenceOf = (threat: Threat, found: ReadonlySet<number>) => threat.skills.find((name) => found.has(skillStars.findIndex((star) => star.name === name))) ?? null;
-/** "RAG", "RAG or Qdrant" */
-export const eitherOf = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`);
+/** One attack for each planet, chosen to fit what its project works with. It leads that planet's attacks. */
+export const planetThreats: Threat[] = [
+  { name: "Prompt injection", look: "virus", glow: "#b48cff", planet: "talentmatch" },
+  { name: "Claim fraud", look: "spy", glow: "#ffd36b", planet: "claims" },
+  { name: "Malware fax", look: "worm", glow: "#6ef0a8", planet: "fax" },
+  { name: "Voice spoofing", look: "bot", glow: "#ff7ad9", planet: "mediassist" },
+  { name: "AI hallucination", look: "virus", glow: "#7dd3fc", planet: "yojna" },
+  { name: "Data poisoning", look: "bug", glow: "#9cf06a", planet: "diabetes" },
+  { name: "Password attack", look: "lock", glow: "#ff8f5a", planet: "doctordoor" },
+  { name: "Session hijack", look: "spy", glow: "#ff5c8a", planet: "workhub" },
+];
+
+/*
+ * Attacks on the kinds of tools the projects use (web pages, databases, language models, documents, voice, cloud sign-in).
+ * One can turn up at several planets. Real kinds of attack, shown only by name: they say what such tools face,
+ * not that a project had the problem.
+ */
+const sqlInjection: Threat = { name: "SQL injection", look: "bug", glow: "#ffb86b" };
+const crossSite: Threat = { name: "XSS attack", look: "spy", glow: "#ffd166" };
+const forgedRequest: Threat = { name: "CSRF attack", look: "worm", glow: "#fca5a5" };
+const keyLeak: Threat = { name: "API key leak", look: "lock", glow: "#8be9fd" };
+const insider: Threat = { name: "Insider threat", look: "lock", glow: "#e879f9" };
+const phishing: Threat = { name: "Phishing email", look: "worm", glow: "#ff9ec7" };
+const jailbreak: Threat = { name: "Jailbreak prompt", look: "bug", glow: "#fda4af" };
+
+/** The rest of each planet's attacks, after its own. Every planet has at least four, all different. */
+const moreThreats: Record<ProjectId, Threat[]> = {
+  talentmatch: [{ name: "Resume poisoning", look: "bug", glow: "#e0a3ff" }, { name: "Malicious PDF", look: "worm", glow: "#ff9d6b" }, crossSite, keyLeak],
+  claims: [{ name: "Forged document", look: "bug", glow: "#fde68a" }, { name: "Index poisoning", look: "virus", glow: "#93c5fd" }, phishing, { name: "Data exfiltration", look: "lock", glow: "#5eead4" }],
+  fax: [sqlInjection, { name: "Patient data leak", look: "spy", glow: "#f472b6" }, { name: "Webhook spoofing", look: "bot", glow: "#fdba74" }, insider],
+  mediassist: [{ name: "OAuth token theft", look: "lock", glow: "#a5b4fc" }, { name: "RAG poisoning", look: "virus", glow: "#c4b5fd" }, { name: "Calendar spam", look: "worm", glow: "#bef264" }, { name: "Vishing call", look: "bug", glow: "#fb923c" }],
+  yojna: [jailbreak, { name: "Vector poisoning", look: "worm", glow: "#86efac" }, { name: "Poisoned web page", look: "spy", glow: "#fcd34d" }, { name: "Adversarial audio", look: "bot", glow: "#67e8f9" }],
+  diabetes: [{ name: "Model inversion", look: "spy", glow: "#a7f3d0" }, sqlInjection, crossSite, forgedRequest],
+  doctordoor: [sqlInjection, { name: "Deserialization", look: "virus", glow: "#fb7185" }, { name: "Broken access", look: "spy", glow: "#fcd34d" }, forgedRequest],
+  workhub: [{ name: "NoSQL injection", look: "bug", glow: "#fdba74" }, crossSite, { name: "Typosquat package", look: "worm", glow: "#d9f99d" }, { name: "Brute force login", look: "bot", glow: "#f9a8d4" }],
+};
+
+/** A planet's attacks: its own first, then the others that fit its project. */
+export const poolOf = (planet: number) => [threatOfPlanet(planet), ...moreThreats[planets[planet].id]];
+
+/**
+ * Owner's rule: every attacker in an attack is a different one, each with its own name and look.
+ * A planet's attack brings that planet's own attackers first; a common attack brings the common ones, in turn.
+ */
+export function squadOf(planet: number | null, count: number, round = 0): Threat[] {
+  const shift = Math.floor(round / 2) % commonThreats.length;
+  const common = [...commonThreats.slice(shift), ...commonThreats.slice(0, shift)];
+  const all = planet === null ? common : [...poolOf(planet), ...common];
+  return all.filter((threat, index) => all.findIndex((other) => other.name === threat.name) === index).slice(0, count);
+}
+
+/** Every attack there is, each once. */
+export const threats = [...new Map([...commonThreats, ...planetThreats, ...Object.values(moreThreats).flat()].map((threat) => [threat.name, threat])).values()];
+
+/** Even attacks are common ones, odd attacks belong to a planet: the first is 0. */
+export const isCommon = (round: number) => round % 2 === 0;
+/** The common attack for an even round. */
+export const commonOf = (round: number) => commonThreats[Math.floor(round / 2) % commonThreats.length];
+/** The planet's own attack. */
+export const threatOfPlanet = (planet: number) => planetThreats.find((threat) => threat.planet === planets[planet].id) ?? commonThreats[0];
+/** Where the attack can go: anywhere for a common one, or its own planet. */
+export const targetsOf = (threat: Threat) => (threat.planet ? [planets.findIndex((planet) => planet.id === threat.planet)] : [...planets.keys()]);
+/** The name on the banner: a planet's own attack, or "Cyber attack" for a mix of common ones. */
+export const titleOf = (threat: Threat) => (threat.planet ? threat.name : "Cyber attack");
