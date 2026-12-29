@@ -71,9 +71,11 @@ export function createMeteors(small: boolean, grit: Texture, calm: boolean) {
     }
   };
   const moveShards = (dt: number) => {
+    let moved = false;
     for (let index = 0; index < shardCount; index += 1) {
       const shard = shards[index];
       if (shard.age >= SHARD_S) continue;
+      moved = true;
       shard.age = Math.min(SHARD_S, shard.age + dt);
       const part = shard.age / SHARD_S;
       const out = 1 - (1 - part) ** 3; // slow motion: the pieces ease out and nearly stop
@@ -82,8 +84,11 @@ export function createMeteors(small: boolean, grit: Texture, calm: boolean) {
       const shrink = Math.min(1, (SHARD_S - shard.age) / SHRINK_S);
       shardMesh.setMatrixAt(index, matrix.compose(place, turned.setFromAxisAngle(shard.spin, shard.turn), scale.setScalar(shard.size * shrink)));
     }
-    shardMesh.instanceMatrix.needsUpdate = true;
+    if (moved) shardMesh.instanceMatrix.needsUpdate = true; // nothing to send while no pieces fly
   };
+  // The same records every frame, so looking for a target makes no garbage.
+  const marks = rocks.map((rock, index) => ({ index, at: rock.at, size: rock.size }));
+  const live: typeof marks = [];
   /** Slides a rock round a circle. */
   const keepOff = (at: Vector3, x: number, z: number, room: number, share: number) => {
     const [dx, dz] = [at.x - x, at.z - z];
@@ -138,7 +143,11 @@ export function createMeteors(small: boolean, grit: Texture, calm: boolean) {
       return crash;
     },
     /** Asteroids the laser can lock on to. */
-    targets: () => rocks.flatMap((rock, index) => (rock.gone > 0 ? [] : [{ index, at: rock.at, size: rock.size }])),
+    targets: () => {
+      live.length = 0;
+      rocks.forEach((rock, index) => { if (rock.gone <= 0) live.push(marks[index]); });
+      return live;
+    },
     /** One laser hit. Returns true when the rock breaks apart. */
     hit(index: number, needed: number) {
       const rock = rocks[index];

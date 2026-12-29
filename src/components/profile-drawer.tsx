@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { Mail, MapPin, Phone, X } from "lucide-react";
 import { profile } from "@/data/portfolio";
@@ -52,6 +53,11 @@ export function ProfileDrawer({
   desktop: boolean;
   onClose: (fromKeyboard: boolean) => void;
 }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  // Over the page it acts as a dialog, so focus moves into it at once.
+  useEffect(() => {
+    if (open && !desktop) closeButton.current?.focus({ preventScroll: true });
+  }, [open, desktop]);
   return (
     <AnimatePresence>
       {/* Below 1100px the panel covers the page: a tap beside it closes it. */}
@@ -72,6 +78,8 @@ export function ProfileDrawer({
           id="profile-sidebar"
           className="profile-drawer"
           aria-label="Profile and contact details"
+          role={desktop ? undefined : "dialog"}
+          aria-modal={desktop ? undefined : true}
           variants={panel}
           initial="hidden"
           animate="show"
@@ -82,7 +90,7 @@ export function ProfileDrawer({
             <div className="profile-drawer-tools">
               {/* Phones have no room for it in the top bar, so the theme button lives here. */}
               <span className="profile-theme"><ThemeToggle /></span>
-              <button type="button" onClick={(event) => onClose(event.detail === 0)} className="profile-close" aria-label="Close profile">
+              <button ref={closeButton} type="button" onClick={(event) => onClose(event.detail === 0)} className="profile-close" aria-label="Close profile">
                 <X size={20} aria-hidden="true" />
               </button>
             </div>

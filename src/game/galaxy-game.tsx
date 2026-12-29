@@ -106,6 +106,13 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
   const [full, setFull] = useState({ able: false, on: false });
   /** Stops the shot that a press on an invader started. */
   const endPress = useRef<(() => void) | null>(null);
+  /** Everything that can hold the laser down. It fires while any of them does, so lifting one finger never stops another. */
+  const firing = useRef({ keys: false, button: false, press: false });
+  const setFire = useCallback((from: "keys" | "button" | "press", on: boolean) => {
+    firing.current[from] = on;
+    const { keys, button, press } = firing.current;
+    world.current?.steer({ fire: keys || button || press });
+  }, []);
   /** The last press was a shot, so the click that follows must not fly anywhere. */
   const shot = useRef(false);
   const escapeAt = useRef(-Infinity); // when the keyboard last took an Escape
@@ -407,8 +414,8 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
         turn: Number(keys.has("right")) - Number(keys.has("left")),
         thrust: Number(keys.has("up")) - Number(keys.has("down")),
         boost: keys.has("boost"),
-        fire: keys.has("fire"),
       });
+      setFire("keys", keys.has("fire"));
     };
     // Only speaks up when a key was down, so it never cancels the touch stick.
     const release = () => {
@@ -470,7 +477,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", release);
     };
-  }, [goBack, goNext, open, restart, start, toggleSound]);
+  }, [goBack, goNext, open, restart, setFire, start, toggleSound]);
 
   /* ---------- Touch ---------- */
   const moveStick = (event: PointerEvent<HTMLDivElement>) => {
@@ -524,11 +531,14 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
     shot.current = event.button === 0 && event.target instanceof HTMLCanvasElement && (world.current?.targetAt(event.clientX, event.clientY) ?? false);
     if (!shot.current) return;
     world.current?.aimAt(event.clientX, event.clientY);
-    world.current?.steer({ fire: true });
+    setFire("press", true);
     const { pointerId } = event;
+    const touch = event.pointerType !== "mouse";
     const stop = () => {
       endPress.current = null;
-      world.current?.steer({ fire: false });
+      setFire("press", false);
+      // A finger aims only while it is down; then the sight goes back to helping (a mouse keeps aiming where it is).
+      if (touch) world.current?.releaseAim();
       window.removeEventListener("pointerup", lift);
       window.removeEventListener("pointercancel", lift);
       window.removeEventListener("blur", stop);
@@ -730,7 +740,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
             onLostPointerCapture={dropStick}
           ><span ref={knob} /></div>
           <HoldButton className="game-boost" label="Speed up" onHold={(boost) => world.current?.steer({ boost })}><Zap size={22} aria-hidden="true" /></HoldButton>
-          <HoldButton className="game-fire" label="Fire the laser" onHold={(fire) => world.current?.steer({ fire })}><Crosshair size={34} aria-hidden="true" /></HoldButton>
+          <HoldButton className="game-fire" label="Fire the laser" onHold={(fire) => setFire("button", fire)}><Crosshair size={34} aria-hidden="true" /></HoldButton>
         </div>
       ) : null}
 

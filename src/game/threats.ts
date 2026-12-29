@@ -68,14 +68,17 @@ const moreThreats: Record<ProjectId, Threat[]> = {
 export const poolOf = (planet: number) => [threatOfPlanet(planet), ...moreThreats[planets[planet].id]];
 
 /**
- * Owner's rule: every attacker in an attack is a different one, each with its own name and look.
+ * Owner's rule: every attacker in an attack is a different one, each with its own name and its own shape.
  * A planet's attack brings that planet's own attackers first; a common attack brings the common ones, in turn.
  */
 export function squadOf(planet: number | null, count: number, round = 0): Threat[] {
   const shift = Math.floor(round / 2) % commonThreats.length;
   const common = [...commonThreats.slice(shift), ...commonThreats.slice(0, shift)];
   const all = planet === null ? common : [...poolOf(planet), ...common];
-  return all.filter((threat, index) => all.findIndex((other) => other.name === threat.name) === index).slice(0, count);
+  const squad: Threat[] = [];
+  // The common ones have every shape, so the list always fills up to six.
+  for (const threat of all) if (!squad.some((other) => other.name === threat.name || other.look === threat.look)) squad.push(threat);
+  return squad.slice(0, count);
 }
 
 /** Every attack there is, each once. */

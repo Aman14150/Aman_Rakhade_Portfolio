@@ -124,6 +124,7 @@ test("every attacker in an attack is a different one, and each planet has attack
       const squad = squadOf(planet, minions, round);
       assert.equal(squad.length, minions, `attack ${round} has enough different attackers`);
       assert.equal(new Set(squad.map((threat) => threat.name)).size, squad.length, `attack ${round} has two alike`);
+      assert.equal(new Set(squad.map((threat) => threat.look)).size, squad.length, `attack ${round} has two of one shape`);
       if (planet !== null) assert.equal(squad[0], threatOfPlanet(planet));
     }
   }

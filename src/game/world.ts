@@ -861,6 +861,8 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
     },
     /** Where the mouse points. */
     aimAt(x: number, y: number) { Object.assign(pointer, { x, y, at: time }); },
+    /** A finger that aimed is lifted: the sight goes back to the middle at once. */
+    releaseAim() { pointer.at = -9; },
     /** A finger dragged across the screen: turns to look around, standing still or flying. */
     look(pixels: number) {
       if (down || docked !== null) return;

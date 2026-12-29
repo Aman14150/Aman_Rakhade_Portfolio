@@ -190,7 +190,7 @@ function alienShape(lights: number) {
   return join(parts);
 }
 
-type Foe = { kind: Kind; glow: string; body: Group; mesh: Mesh<BufferGeometry, MeshStandardMaterial>; halo: Sprite; tag: Sprite; at: Vector3; health: number; age: number; spread: number; lift: number; phase: number; hit: number; fires: number; aims: number };
+type Foe = { kind: Kind; glow: string; body: Group; mesh: Mesh<BufferGeometry, MeshStandardMaterial>; halo: Sprite; tag: Sprite; at: Vector3; health: number; age: number; spread: number; lift: number; phase: number; hit: number; fires: number; aims: number; /** When it last shot at Nebo, to take turns. */ turn: number };
 type Shot = { ball: Group; way: Vector3; left: number; hurt: number };
 
 type Options = {
@@ -243,6 +243,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
   let fighting = false; // Nebo is close, and looks the right way
   let ignored = 0; // seconds the attack has been left alone
   let volley = 0; // seconds until the next attacker may shoot at Nebo
+  let volleys = 0; // shots sent so far, to hand the next one to whoever waited longest
   let lastGap = Infinity; // Nebo's distance to the attacked planet a frame ago
   let leaving: Array<{ foe: Foe; way: Vector3; time: number }> = [];
 
@@ -273,7 +274,17 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
     effects.flash(foe.at, "#ff2f55", 2.4);
     hear("enemyShot", foe.at, { pitch: foe.kind === "mothership" ? 0.6 : 1 });
   };
-  const moveShots = (dt: number, nebo: Vector3) => {
+  const before = new Vector3();
+  const step = new Vector3();
+  /** Fast shots on a slow frame can jump past Nebo, so the whole way it moved this frame, seen from Nebo, is checked. */
+  const passes = (end: Vector3, way: Vector3, nebo: Vector3, neboSpeed: Vector3, dt: number) => {
+    step.copy(way).sub(neboSpeed).multiplyScalar(dt);
+    before.copy(end).sub(nebo).sub(step);
+    const length = step.lengthSq();
+    const part = length > 0 ? Math.min(1, Math.max(0, -before.dot(step) / length)) : 0;
+    return before.addScaledVector(step, part).length() < SHOT_HIT;
+  };
+  const moveShots = (dt: number, nebo: Vector3, neboSpeed: Vector3) => {
     for (const shot of shots) {
       if (shot.left <= 0) continue;
       shot.left -= dt;
@@ -281,7 +292,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       if (solid(shot.ball.position)) {
         shot.left = 0;
         effects.flash(shot.ball.position, "#ff2f55", 2);
-      } else if (shot.ball.position.distanceTo(nebo) < SHOT_HIT) {
+      } else if (passes(shot.ball.position, shot.way, nebo, neboSpeed, dt)) {
         shot.left = 0;
         onHurt(shot.hurt);
       }
@@ -365,7 +376,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       group.add(body);
       const slot = wave.length === 1 ? 0 : (index / (wave.length - 1)) * 2 - 1;
       return {
-        kind, glow: color, body, mesh, halo, tag, at: new Vector3(), health: kinds[kind].health, age: -index * 0.65, hit: 0, phase: index * 1.9, fires: 1 + index * 0.4, aims: (0.8 + index * 0.55) / ENEMY_PACE,
+        kind, glow: color, body, mesh, halo, tag, at: new Vector3(), health: kinds[kind].health, age: -index * 0.65, hit: 0, phase: index * 1.9, fires: 1 + index * 0.4, aims: (0.8 + index * 0.55) / ENEMY_PACE, turn: index - 100,
         spread: boss ? 0 : slot * 0.62, // The lowest ones are at Nebo's own height, so there is something to keep away from.
         lift: boss ? 0.9 : -0.9 + (index % 3) * 1.6,
       };
@@ -522,6 +533,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
       else if (!heading && (ignored += dt) >= IGNORE_S) return giveUp(middle);
       let there = 0;
       volley -= dt;
+      let ready: Foe | null = null; // of those ready to shoot, the one that waited longest
       for (const foe of foes) {
         foe.age += dt;
         if (foe.age <= 0) foe.at.copy(middle);
@@ -546,11 +558,7 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
         if (come < 1) continue;
         checkTouch(foe, nebo);
         there += 1;
-        if (near && (foe.aims -= dt) <= 0 && volley <= 0) {
-          volley = VOLLEY_S;
-          foe.aims = ((foe.kind === "mothership" ? 1.5 : 2.3) + Math.random() * 1.2) / ENEMY_PACE;
-          shootAt(foe, nebo, speed);
-        }
+        if (near && (foe.aims = Math.max(0, foe.aims - dt)) <= 0 && (!ready || foe.turn < ready.turn)) ready = foe;
         foe.fires -= dt;
         if (foe.fires > 0) continue;
         foe.fires = 1.7 + (foe.phase % 1);
@@ -559,13 +567,20 @@ export function createInvaders({ worlds, effects, glow, tally, calm, onBattle, o
         effects.flash(aim, "#ff2f4a", 2.6);
         hear("enemyBeam", foe.at);
       }
+      // Owner's rule: they take turns, one shot at a time.
+      if (ready && volley <= 0) {
+        volley = VOLLEY_S;
+        ready.aims = ((ready.kind === "mothership" ? 1.5 : 2.3) + Math.random() * 1.2) / ENEMY_PACE;
+        ready.turn = volleys += 1;
+        shootAt(ready, nebo, speed);
+      }
       if (there) shield = Math.max(0, shield - harmOf(foes.map((foe) => foe.kind)) * dt * (there / foes.length));
       if (there && near) {
         focus.set(0, 0, 0);
         for (const foe of foes) focus.addScaledVector(foe.at, 1 / foes.length);
       } else focus.copy(middle);
       const turn = shortest(Math.atan2(focus.x - nebo.x, focus.z - nebo.z) - yaw);
-      moveShots(dt, nebo);
+      moveShots(dt, nebo, speed);
       if (planet !== null) tell(near, Math.abs(turn) < Math.min(0.75, sight * 0.8) ? null : turn > 0 ? "left" : "right");
     },
     dispose() {

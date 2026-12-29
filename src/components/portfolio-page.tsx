@@ -349,11 +349,24 @@ export function PortfolioPage() {
     }, 80);
   };
 
-  const toggleProfile = () => {
-    const nextOpen = !profileOpen;
-    if (nextOpen) setProfileDesktop(window.matchMedia("(min-width: 1100px)").matches);
-    setProfileOpen(nextOpen);
-  };
+  const toggleProfile = () => setProfileOpen((open) => !open);
+
+  // Rail or overlay follows the screen as it changes, also while the drawer is open (a window made narrower, a tablet turned).
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1100px)");
+    const sync = () => setProfileDesktop(wide.matches);
+    sync();
+    wide.addEventListener("change", sync);
+    return () => wide.removeEventListener("change", sync);
+  }, []);
+
+  // Over the page, the drawer is a dialog: the page behind it is inert, and focus comes back to the menu button when it closes.
+  const profileCovers = profileOpen && !profileDesktop;
+  const coveredBefore = useRef(false);
+  useEffect(() => {
+    if (coveredBefore.current && !profileCovers && !profileOpen) profileToggle.current?.focus({ preventScroll: true });
+    coveredBefore.current = profileCovers;
+  }, [profileCovers, profileOpen]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -481,7 +494,7 @@ export function PortfolioPage() {
           onClose={(fromKeyboard) => { setProfileOpen(false); if (fromKeyboard) profileToggle.current?.focus(); }}
         />
 
-        <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32">
+        <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32" inert={profileCovers}>
           <div className="header-backdrop" aria-hidden="true" />
           <header className="top-bar">
             <button
