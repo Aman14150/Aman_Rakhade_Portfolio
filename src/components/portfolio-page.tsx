@@ -534,7 +534,7 @@ export function PortfolioPage() {
                   </motion.div>
                   <motion.div variants={fadeUp} className="hero-actions">
                     <button type="button" className="hero-secondary-button play-button" onClick={() => void play()} onPointerEnter={prepare}><Gamepad2 className="h-5 w-5" aria-hidden="true" />{label("Play Nebo's Galaxy")}</button>
-                    <a href={`${BASE}${profile.resume}`} download className="hero-secondary-button"><DownloadIcon className="h-4 w-4" />Resume</a>
+                    <a href={`${BASE}${profile.resume}`} download className="hero-secondary-button resume-button"><DownloadIcon className="h-4 w-4" />Resume</a>
                     <span className="hero-social-pair">
                       <a href={profile.github} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="GitHub profile"><GitHubIcon className="h-5 w-5" /></a>
                       <a href={profile.linkedin} target="_blank" rel="noreferrer" className="identity-social-link" aria-label="LinkedIn profile"><LinkedinIcon className="h-5 w-5" /></a>

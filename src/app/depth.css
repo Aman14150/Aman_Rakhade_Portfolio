@@ -114,6 +114,6 @@ html { height: auto; }
 @keyframes part-in { from { opacity: 0; translate: 0 30px; scale: .975; } }
 @media print { [data-reveal="wait"] { opacity: 1; } }
 
-/* The button that opens the game (src/game). */
-.portfolio-scene .hero-actions .play-button { border-color: transparent; background: #ff6b35; color: #1d0b04; }
-.portfolio-scene .hero-actions .play-button:hover { border-color: transparent; background: #ff8557; color: #1d0b04; }
+/* Resume is the main action, so it is the orange one; the game button keeps the plain style beside it. */
+.portfolio-scene .hero-actions .resume-button { border-color: transparent; background: #ff6b35; color: #1d0b04; }
+.portfolio-scene .hero-actions .resume-button:hover { border-color: transparent; background: #ff8557; color: #1d0b04; }
