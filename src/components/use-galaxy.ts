@@ -6,6 +6,8 @@ import { useEffect, useRef, type RefObject } from "react";
 const TRIP = [46, -60, 78];
 const FRONT = Math.PI / 2;
 const TURN = Math.PI * 2;
+/** How far the galaxy leans towards the viewer: [least, most, start]. Phones are tall, so they lean it more. */
+const TILT = { wide: [0.12, 0.42, 0.3], small: [0.3, 0.72, 0.55] };
 const shortest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 type Options = { paused: boolean; focus?: string; tone: string };
@@ -13,7 +15,7 @@ type Options = { paused: boolean; focus?: string; tone: string };
 /**
  * Turns the skills galaxy into a tilted 3D system: skills grow and brighten at the front, shrink and
  * dim as they pass behind the core, and the whole galaxy can be dragged. Only positions change, so the
- * skills stay ordinary buttons. Narrow screens and reduced motion keep the plain list from globals.css.
+ * skills stay ordinary buttons. Phones get a smaller galaxy; only very narrow screens and reduced motion keep the plain list from globals.css.
  */
 export function useGalaxy(stage: RefObject<HTMLDivElement | null>, { paused, focus, tone }: Options) {
   const live = useRef({ paused, focus });
@@ -29,7 +31,8 @@ export function useGalaxy(stage: RefObject<HTMLDivElement | null>, { paused, foc
       start: Number(element.dataset.start) * TURN,
     }));
     const rings = [0, 1, 2].map(() => ({ angle: 0, x: 0 }));
-    let tilt = 0.3;
+    let tilt = TILT.wide[2];
+    let small = false;
     let push = 0;
     let speed = 1;
     let frame = 0;
@@ -41,11 +44,16 @@ export function useGalaxy(stage: RefObject<HTMLDivElement | null>, { paused, foc
     const measure = () => {
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
       const width = root.clientWidth;
-      active = !calm.matches && width > 420;
+      active = !calm.matches && width > 260;
+      // Phones: smaller skills and core, and the inner orbits spread out so nothing crowds the core.
+      const narrow = width < 640;
+      if (narrow !== small) tilt = (narrow ? TILT.small : TILT.wide)[2];
+      small = narrow;
       root.classList.toggle("galaxy-3d", active);
+      root.classList.toggle("galaxy-small", active && small);
       if (active) {
-        const outer = Math.min(25.5 * rem, width * 0.43);
-        [0.36, 0.67, 1].forEach((part, index) => { rings[index].x = outer * part; });
+        const outer = small ? Math.min(width * 0.45, width / 2 - 1.5 * rem) : Math.min(25.5 * rem, width * 0.43);
+        (small ? [0.42, 0.71, 1] : [0.36, 0.67, 1]).forEach((part, index) => { rings[index].x = outer * part; });
         root.style.setProperty("--outer", `${outer}px`);
       } else satellites.forEach(({ element }) => { element.removeAttribute("style"); });
     };
@@ -92,7 +100,8 @@ export function useGalaxy(stage: RefObject<HTMLDivElement | null>, { paused, foc
       held = { ...held, x: event.clientX, y: event.clientY, moved: true };
       rings.forEach((ring) => { ring.angle -= dx * 0.005; });
       push = -dx * 0.12;
-      tilt = Math.min(0.42, Math.max(0.12, tilt + dy * 0.002));
+      const [least, most] = small ? TILT.small : TILT.wide;
+      tilt = Math.min(most, Math.max(least, tilt + dy * 0.002));
     };
     const onUp = () => { held = null; };
     root.addEventListener("pointerdown", onDown);

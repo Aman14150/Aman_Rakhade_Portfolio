@@ -86,6 +86,8 @@ const REWRITES: Record<string, string> = {
 
 type SkillHit = { skill: Skill; alias: string };
 
+/** Owner's rule: the guide names only the city, never a fuller address. */
+const CITY = profile.location.split(",")[0].trim();
 const skills = skillGroups.flatMap((group) => group.skills);
 const skillAliases: SkillHit[] = skills
   .flatMap((skill) => [skill.name, ...(skill.aliases ?? [])].map((alias) => ({ skill, alias: normalize(alias) })))
@@ -330,7 +332,7 @@ const interns = experiences.slice(1);
 export const tour: GuideAnswer = {
   kind: "tour",
   steps: [
-    { target: "about", label: "Aman R. Rakhade", text: "This is Aman, an AI engineer in Nagpur, India. He builds AI that reads documents, answers questions and passes the unclear cases to people." },
+    { target: "about", label: "Aman R. Rakhade", text: `This is Aman, an AI engineer in ${CITY}. He builds AI that reads documents, answers questions and passes the unclear cases to people.` },
     { target: "project-talentmatch", project: "talentmatch", label: "TalentMatchAI", text: "TalentMatchAI compares resumes with a job description and explains every score out of 100. It cut manual screening effort by about 80%." },
     { target: "project-fax", project: "fax", label: "AI Fax Processing", text: "In healthcare, this system reads incoming clinical faxes, matches the patient and creates the task. Accuracy went from 90.3% to 93.4%." },
     { target: "project-mediassist", project: "mediassist", label: "MediAssist", text: "MediAssist answers hospital calls and chats, books appointments, and hands over to staff when needed." },
@@ -532,7 +534,7 @@ export function answer(question: string, context: Context = {}): GuideAnswer {
     const chosen = certifications.filter((item) => !provider || item.provider === provider);
     return say(`Aman has ${chosen.length > 1 ? `${chosen.length} badges` : "this badge"}: ${list(chosen.map((item) => `${item.title} (${item.date})`))}. Each one links to its public record.`, "certifications", provider ? `${provider} badge` : "Badges", ["Does he know Azure OpenAI?", "Where did he study?", "What is his experience?"]);
   }
-  if (q.has("where", "nagpur", "india", "country") && !q.has("work", "company", "job", "intern", "project") && !skill) return say(`Aman is based in ${profile.location}.`, "about", "Location");
+  if (q.has("where", "nagpur", "india", "country") && !q.has("work", "company", "job", "intern", "project") && !skill) return say(`Aman is based in ${CITY}.`, "about", "Location");
 
   /* 10. Skills. */
   if (q.phrase("azure", "microsoft azure", "cloud") && !(skill && /^(azure|microsoft|amazon|cloud)/.test(normalize(skill.name)) && q.phrase(normalize(skill.name)))) {
@@ -575,7 +577,7 @@ export function answer(question: string, context: Context = {}): GuideAnswer {
   }
   const contentWords = q.words.filter((word) => !STOP.has(word) && word !== "guide");
   if (q.has("aman", "rakhade", "he", "him", "candidate", "person", "introduce", "bio", "summary", "profile", "engineer", "developer") && contentWords.every((word) => ["introduce", "introduction", "bio", "summary", "profile", "candidate", "person", "engineer", "developer", "yourself", "himself", "short", "brief", "quick", "guy", "exactly", "professionally", "living"].includes(word))) {
-    return say(`Aman R. Rakhade is an AI engineer in ${profile.location}, working at ${currentJob.company}. He builds document extraction, search and voice assistants for recruitment, insurance and healthcare teams.`, "about", "Aman R. Rakhade", ["Which projects has Aman built?", "What is his experience?", "Take the one-minute tour"]);
+    return say(`Aman R. Rakhade is an AI engineer in ${CITY}, working at ${currentJob.company}. He builds document extraction, search and voice assistants for recruitment, insurance and healthcare teams.`, "about", "Aman R. Rakhade", ["Which projects has Aman built?", "What is his experience?", "Take the one-minute tour"]);
   }
   return unknown;
 }

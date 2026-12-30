@@ -13,7 +13,7 @@ import { joinParts } from "@/game/merge";
 import { createMeteors } from "@/game/meteors";
 import { paintBelt, paintGlow, paintMetal, paintShade } from "@/game/paint";
 import { createPicture } from "@/game/picture";
-import { ARRIVE, boostRings, MAP, NEBO_GAP, nextPlanet, planets, skillStars, START, STATION_GAP, WAIT_GAP } from "@/game/planets";
+import { ARRIVE, boostRings, levelAt, MAP, NEBO_GAP, nextPlanet, planets, skillStars, START, STATION_GAP, WAIT_GAP } from "@/game/planets";
 import type { Play, Sound, SoundName } from "@/game/sound";
 import { createCrystals, createGlows, createPlanet, createRocks, createStars, createStreaks } from "@/game/space";
 import { createFittings, createMetal, createStation, STATION_WIDTH } from "@/game/station";
@@ -168,17 +168,19 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
 
   /* ---------- Skills, boost rings and lines ---------- */
   const crystals = createCrystals(new IcosahedronGeometry(0.62, 0), skillStars.map(({ color }) => color));
-  const halos = createGlows(skillStars.map(({ x, z, color }) => ({ x, y: 0, z, color, size: 5 })), 0.9);
+  const halos = createGlows(skillStars.map(({ x, z, color }) => ({ x, y: levelAt(x, z), z, color, size: 5 })), 0.9);
   scene.add(crystals.mesh, halos.glow);
   const stars = skillStars.map((skill) => {
     const spot = new Object3D();
-    spot.position.set(skill.x, 0, skill.z);
-    return { ...skill, spot, taken: false, backAt: 0, fade: 1 };
+    // Each skill floats at the height Nebo flies at over that spot.
+    const base = levelAt(skill.x, skill.z);
+    spot.position.set(skill.x, base, skill.z);
+    return { ...skill, spot, base, taken: false, backAt: 0, fade: 1 };
   });
   const hoop = new TorusGeometry(2.5, 0.09, 10, 64);
   const rings = boostRings.map(({ x, z, turn }) => {
     const mesh = new Mesh(hoop, new MeshBasicMaterial({ color: "#8ee2f4", transparent: true, opacity: 0.75 }));
-    mesh.position.set(x, -0.1, z);
+    mesh.position.set(x, levelAt(x, z) - 0.1, z);
     mesh.rotation.y = turn;
     scene.add(mesh);
     return { mesh, flash: 0, ready: true };
@@ -444,14 +446,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
     position.addScaledVector(velocity, dt);
 
     // Float to the height of whatever is close.
-    let pull = 0;
-    let level = 0;
-    for (const { planet } of worlds) {
-      const part = 1 - clamp((Math.hypot(planet.x - position.x, planet.z - position.z) - planet.radius - ARRIVE) / 18, 0, 1);
-      pull += part;
-      level += part * (planet.y - 1.35);
-    }
-    position.y += (level / Math.max(1, pull) - position.y) * near(2, dt);
+    position.y += (levelAt(position.x, position.z) - position.y) * near(2, dt);
 
     const out = new Vector3(position.x - MAP.x, 0, position.z - MAP.z);
     if (out.length() > MAP.radius) {
@@ -721,7 +716,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
       star.fade = clamp(star.fade + (star.taken ? -2.4 : 2.4) * dt, 0, 1);
       if (!calm) {
         star.spot.rotation.set(time * 0.6, time * 0.9 + index, 0);
-        star.spot.position.y = Math.sin(time * 1.3 + index) * 0.25;
+        star.spot.position.y = star.base + Math.sin(time * 1.3 + index) * 0.25;
       }
       crystals.set(index, star.spot, star.fade);
       halos.set(index, star.spot.position.y, 5 * star.fade);
@@ -768,7 +763,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
     // The closest skill can be seen from further away, so there is always one to aim for.
     let closest = Infinity;
     for (const star of stars) if (!star.taken) closest = Math.min(closest, star.spot.position.distanceTo(position));
-    stars.forEach((star, index) => placeLabel(skillLabels[index], star.x, star.spot.position.y + 1.1, star.z, star.spot.position.distanceTo(position) === closest ? 170 : 46, docked !== null || star.taken || covered(star.x, 0.5, star.z, -1)));
+    stars.forEach((star, index) => placeLabel(skillLabels[index], star.x, star.spot.position.y + 1.1, star.z, star.spot.position.distanceTo(position) === closest ? 170 : 46, docked !== null || star.taken || covered(star.x, star.base + 0.5, star.z, -1)));
   };
 
   /** The sight is always there while flying. It jumps on to whatever is locked and turns into square corners, with a quick zoom. */

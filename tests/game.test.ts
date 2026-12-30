@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projects, skillGroups } from "../src/data/portfolio.ts";
 import { CALM_S, crashOf, ENEMY_PACE, harmOf, heal, HITS, IGNORE_S, kinds, laserOf, LIFE, pointsFor, ROCK_HITS, touchOf, waveOf, wornOf, type Kind } from "../src/game/battle.ts";
-import { ARRIVE, boostRings, listOf, MAP, NEBO_GAP, nextPlanet, planets, skillStars, START, STATION_GAP } from "../src/game/planets.ts";
+import { ARRIVE, boostRings, levelAt, listOf, MAP, NEBO_GAP, nextPlanet, planets, skillStars, START, STATION_GAP } from "../src/game/planets.ts";
 import { comboPitch, recipes, type Tone } from "../src/game/sound.ts";
 import { commonOf, commonThreats, isCommon, planetThreats, poolOf, squadOf, targetsOf, threatOfPlanet, threats, titleOf } from "../src/game/threats.ts";
 
@@ -164,4 +164,13 @@ test("each kill in a row sounds higher, up to one octave", () => {
   assert.equal(comboPitch(1), 1);
   for (let combo = 2; combo <= 6; combo += 1) assert.ok(comboPitch(combo) > comboPitch(combo - 1));
   assert.equal(comboPitch(20), 2);
+});
+
+test("skills and rings float at Nebo's height, so none sits above or below Nebo near a planet", () => {
+  const low = planets.find((planet) => planet.id === "yojna")!;
+  assert.ok(Math.abs(levelAt(low.x, low.z + low.radius + ARRIVE) - (low.y - 1.35)) < 0.01);
+  assert.equal(levelAt(START.x, START.z + 60), 0);
+  // Near the low planet a skill must sit low too, not at the old fixed height of 0.
+  const near = skillStars.filter((star) => Math.hypot(star.x - low.x, star.z - low.z) < low.radius + ARRIVE + 6);
+  for (const star of near) assert.ok(levelAt(star.x, star.z) < -1, star.name);
 });

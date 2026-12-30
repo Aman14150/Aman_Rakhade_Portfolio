@@ -47,6 +47,25 @@
   .top-bar .profile-toggle { width: 2.5rem; height: 2.5rem; }
 }
 
+/* The orange highlight slides from the old tab to the new one (a shared Framer Motion layout).
+   Links must not clip it, or it only appears once it has arrived. */
+.top-bar .section-nav-link { overflow: visible; }
+.section-nav-label, .section-nav-label-text { display: inline; }
+
+/* Phones: icons only. The open section's name slides out under its icon. */
+@media (max-width: 639px) {
+  .top-bar .section-nav-link { min-height: 3.15rem; padding: .3rem .1rem; }
+  .top-bar .section-nav-link > span:last-child { gap: 0; }
+  .top-bar .section-nav-icon { display: inline-flex; height: auto; }
+  .top-bar .section-nav-icon svg { width: 1.2rem; height: 1.2rem; }
+  .top-bar .section-nav-label { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 320ms cubic-bezier(.16, 1, .3, 1), opacity 180ms ease; }
+  .top-bar .section-nav-label-text { display: block; min-height: 0; overflow: hidden; font-size: .68rem; line-height: 1.45; }
+  .top-bar .section-nav-link[aria-current] .section-nav-label { grid-template-rows: 1fr; opacity: 1; transition-delay: 60ms; }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .top-bar .section-nav-label { transition: none; }
+}
+
 /* Light and dark switch. */
 .theme-toggle { display: grid; flex: none; place-items: center; border: 1px solid rgb(255 255 255 / .16); color: #fff; cursor: pointer; transition: background-color 180ms ease, scale 160ms ease; }
 .theme-toggle svg { grid-area: 1 / 1; transition: transform 380ms cubic-bezier(.16, 1, .3, 1), opacity 200ms ease; }

@@ -82,6 +82,23 @@ html { height: auto; }
 .galaxy-3d :is(.skills-stack-core, .skills-cloud-core) svg { width: 2.1rem; height: 2.1rem; filter: drop-shadow(0 2px 3px rgb(80 15 0 / .7)); }
 .galaxy-3d .skills-cloud-core .skills-galaxy-logo img { width: 2.5rem; height: 2.5rem; filter: brightness(0) invert(1) drop-shadow(0 2px 3px rgb(80 15 0 / .7)); }
 .skills-galaxy-toolbar { align-items: center; justify-content: space-between; gap: 1rem; }
+/* Phones get the same galaxy, smaller (use-galaxy.ts adds .galaxy-small and spreads the inner orbits to match). */
+.galaxy-3d.galaxy-small { height: 16rem; }
+.galaxy-small :is(.skills-stack-orbit-0, .skills-cloud-orbit-0) { --orbit-x: calc(var(--outer) * .42); }
+.galaxy-small :is(.skills-stack-orbit-1, .skills-cloud-orbit-1) { --orbit-x: calc(var(--outer) * .71); }
+.galaxy-small :is(.skills-stack-orbit-2, .skills-cloud-orbit-2) { --orbit-x: var(--outer); }
+.galaxy-small :is(.skills-galaxy-satellite, .skills-cloud-satellite) { width: 2.4rem; height: 2.4rem; }
+.galaxy-small :is(.skills-galaxy-satellite, .skills-cloud-satellite) .skills-galaxy-logo { width: 2.3rem; height: 2.3rem; }
+.galaxy-small .skills-galaxy-logo img { width: 1.35rem; height: 1.35rem; }
+.galaxy-small .skills-galaxy-logo svg { width: 1.2rem; height: 1.2rem; }
+.galaxy-small :is(.skills-stack-core, .skills-cloud-core) { width: 3.7rem; height: 3.7rem; }
+.galaxy-small :is(.skills-stack-core, .skills-cloud-core) svg { width: 1.45rem; height: 1.45rem; }
+.galaxy-small .skills-cloud-core .skills-galaxy-logo img { width: 1.7rem; height: 1.7rem; }
+.skills-galaxy-card:has(.galaxy-small) .skills-orbit-headings { gap: .35rem; }
+.skills-galaxy-card:has(.galaxy-small) .skills-orbit-heading { flex-direction: column; gap: .3rem; padding: .2rem; font-size: .68rem; line-height: 1.2; text-align: center; }
+.skills-galaxy-card:has(.galaxy-small) .skills-orbit-mark { width: 1.9rem; height: 1.9rem; }
+.skills-galaxy-card:has(.galaxy-small) .skills-orbit-mark img { width: 1.2rem; height: 1.2rem; }
+.skills-galaxy-card:has(.galaxy-small) .skills-galaxy-toolbar { flex-wrap: wrap; justify-content: center; gap: .5rem; text-align: center; }
 .skills-galaxy-hint { color: #aab8ca; font-size: .82rem; }
 
 @media (max-width: 639px) {

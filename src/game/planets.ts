@@ -179,6 +179,18 @@ export const WAIT_GAP = 5;
 /** Space that is kept free around a planet's surface. A little further out, its button appears. */
 export const ARRIVE = 9;
 
+/** The height Nebo floats at over a spot: each planet pulls it towards its own level when close. Skills and rings use it too, so they are never above or below Nebo. */
+export function levelAt(x: number, z: number) {
+  let pull = 0;
+  let level = 0;
+  for (const planet of planets) {
+    const part = 1 - Math.min(1, Math.max(0, (Math.hypot(planet.x - x, planet.z - z) - planet.radius - ARRIVE) / 18));
+    pull += part;
+    level += part * (planet.y - 1.35);
+  }
+  return level / Math.max(1, pull);
+}
+
 export type SkillStar = { name: string; x: number; z: number; color: string; planets: number[] };
 
 /** Every skill that a project used floats near those projects. Both come from portfolio.ts, so a new skill finds its own place. */

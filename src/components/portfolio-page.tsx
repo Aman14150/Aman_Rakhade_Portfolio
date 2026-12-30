@@ -203,6 +203,9 @@ type ExperienceItem = {
   bullets: string[];
 };
 
+/** Sections with no tab of their own, and the tab that stays lit while they are on screen. */
+const tabOf: Record<string, string> = { "#certifications": "#skills" };
+
 function SectionNavigation({
   activeSection,
   variant = "desktop",
@@ -242,7 +245,7 @@ function SectionNavigation({
               <span className={isMobile ? "mobile-menu-icon" : "section-nav-icon"}>
                 <Icon className="h-4 w-4" />
               </span>
-              {isMobile ? <span className="mobile-menu-label">{item.label}</span> : <span><span className="nav-label-full">{item.label}</span><span className="nav-label-compact" aria-hidden="true">{compactNavLabels[item.href]}</span></span>}
+              {isMobile ? <span className="mobile-menu-label">{item.label}</span> : <span className="section-nav-label"><span className="section-nav-label-text"><span className="nav-label-full">{item.label}</span><span className="nav-label-compact" aria-hidden="true">{compactNavLabels[item.href]}</span></span></span>}
             </span>
           </motion.a>
         );
@@ -418,9 +421,9 @@ export function PortfolioPage() {
       });
       if (alignedSection) currentSection = alignedSection;
       if (window.scrollY <= 4) currentSection = sections[0];
-      // Unlisted sections (such as certifications) deliberately clear the nav highlight.
+      // The address keeps the real section; a section without its own tab lights the tab it belongs under.
       const sectionHash = `#${atBottom ? sections[sections.length - 1].id : currentSection.id}`;
-      setActiveSection(sectionHash);
+      setActiveSection(tabOf[sectionHash] ?? sectionHash);
       if (window.location.hash !== sectionHash) {
         window.history.replaceState(window.history.state, "", sectionHash);
       }

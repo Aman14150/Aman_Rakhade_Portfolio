@@ -85,3 +85,12 @@ test("every place the guide points to exists on the page", { skip: !existsSync(n
   const targets = new Set([...KNOWN_QUESTIONS, "email", "phone", "linkedin", "github", "does he know python"].flatMap((question) => answer(question).steps.flatMap((step) => step.target ?? [])));
   for (const target of targets) assert.ok(html.includes(`id="${target}"`), target);
 });
+
+test("the guide names only the city, never a fuller address (owner's rule)", () => {
+  const replies = ["Where is Aman based?", "Where does he live?", "Who is Aman?", "Which country is he in?"].map((question) => answer(question));
+  for (const reply of [...replies, tour]) {
+    const words = reply.steps.map((step) => step.text).join(" ");
+    assert.ok(!/India|Maharashtra|address/i.test(words), `too much location in: ${words}`);
+  }
+  assert.match(answer("Where is Aman based?").steps.map((step) => step.text).join(" "), /\bNagpur\b/);
+});

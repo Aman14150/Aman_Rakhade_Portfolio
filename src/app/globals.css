@@ -1919,39 +1919,40 @@ a {
 @keyframes skills-cloud-travel { from { offset-distance:0%; } to { offset-distance:100%; } }
 @keyframes skills-galaxy-enter { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:scale(1); } }
 @media (max-width:520px) { .skills-galaxy-switch { font-size:.75rem; padding:.5rem .35rem; } }
+/* Plain list for the narrowest screens (use-galaxy.ts turns the 3D galaxy on everywhere else). */
 @container (max-width:420px) {
-  .skills-orbit-headings { display:none; }
-  .skills-galaxy-toolbar { display:none; }
-  .skills-galaxy-panel { min-height:0; padding:1rem .2rem; }
-  .skills-galaxy-panel::before { display:none; }
-  .skills-stack-stage { display:grid; gap:.65rem; width:100%; height:auto; animation:none; }
-  .skills-stack-core { display:none; }
-  .skills-stack-orbit { position:relative; inset:auto; display:grid; grid-template-columns:5.2rem minmax(0,1fr); align-items:center; gap:.4rem; min-width:0; padding:.75rem .5rem; border-bottom:1px solid rgb(var(--ring-color)/.2); }
-  .skills-cloud-stage { display:grid; gap:.65rem; width:100%; height:auto; animation:none; }
-  .skills-cloud-orbit { position:relative; inset:auto; display:grid; grid-template-columns:5.2rem minmax(0,1fr); align-items:center; gap:.4rem; min-width:0; padding:.75rem .5rem; border-bottom:1px solid rgb(var(--ring-color)/.2); }
-  .skills-cloud-ring { display:none; }
-  .skills-cloud-core { position:relative; top:auto; left:auto; order:-1; display:flex; align-items:center; justify-content:center; gap:.55rem; width:100%; height:auto; padding:.45rem; border-radius:0; background:none; box-shadow:none; transform:none; }
-  .skills-cloud-core .skills-galaxy-logo { width:2.2rem; height:2.2rem; }
-  .skills-cloud-core .skills-galaxy-logo img { width:1.55rem; height:1.55rem; }
-  .skills-cloud-core-label { position:static; width:auto; max-width:none; padding:0; background:none; text-align:left; opacity:1; transform:none; }
-  .skills-cloud-core-label strong { font-size:.7rem; }
-  .skills-cloud-core-label small { font-size:.58rem; }
-  .skills-cloud-ring-title { display:grid; justify-items:center; gap:.3rem; color:rgb(var(--ring-color)); font-size:.7rem; line-height:1.2; text-align:center; }
-  .skills-cloud-services { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem .2rem; min-width:0; }
-  .skills-cloud-satellite { position:static; width:auto; height:auto; offset-path:none; animation:none; }
-  .skills-stack-orbit::before,.skills-stack-orbit::after { display:none; }
-  .skills-stack-ring-title { display:grid; justify-items:center; gap:.25rem; color:rgb(var(--ring-color)); font-size:.68rem; font-weight:700; line-height:1.2; text-align:center; overflow-wrap:anywhere; }
-  .skills-galaxy-rotator { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem .2rem; min-width:0; }
-  .skills-galaxy-satellite { position:static; width:auto; height:auto; offset-path:none; animation:none; }
-  .skills-galaxy-satellite-face { height:auto; }
-  .skills-galaxy-logo { width:2.2rem; height:2.2rem; }
-  .skills-galaxy-logo img { width:1.4rem; height:1.4rem; }
-  .skills-galaxy-satellite-name { max-width:6rem; font-size:.66rem; }
-  .skills-galaxy-panel .skills-galaxy-satellite-name { position:static; width:auto; max-width:6rem; padding:0; background:none; font-size:.66rem; opacity:1; transform:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-orbit-headings { display:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-toolbar { display:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-panel { min-height:0; padding:1rem .2rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-panel::before { display:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-stage { display:grid; gap:.65rem; width:100%; height:auto; animation:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-core { display:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-orbit { position:relative; inset:auto; display:grid; grid-template-columns:5.2rem minmax(0,1fr); align-items:center; gap:.4rem; min-width:0; padding:.75rem .5rem; border-bottom:1px solid rgb(var(--ring-color)/.2); }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-stage { display:grid; gap:.65rem; width:100%; height:auto; animation:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-orbit { position:relative; inset:auto; display:grid; grid-template-columns:5.2rem minmax(0,1fr); align-items:center; gap:.4rem; min-width:0; padding:.75rem .5rem; border-bottom:1px solid rgb(var(--ring-color)/.2); }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-ring { display:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-core { position:relative; top:auto; left:auto; order:-1; display:flex; align-items:center; justify-content:center; gap:.55rem; width:100%; height:auto; padding:.45rem; border-radius:0; background:none; box-shadow:none; transform:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-core .skills-galaxy-logo { width:2.2rem; height:2.2rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-core .skills-galaxy-logo img { width:1.55rem; height:1.55rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-core-label { position:static; width:auto; max-width:none; padding:0; background:none; text-align:left; opacity:1; transform:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-core-label strong { font-size:.7rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-core-label small { font-size:.58rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-ring-title { display:grid; justify-items:center; gap:.3rem; color:rgb(var(--ring-color)); font-size:.7rem; line-height:1.2; text-align:center; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-services { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem .2rem; min-width:0; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-cloud-satellite { position:static; width:auto; height:auto; offset-path:none; animation:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-orbit::before,:where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-orbit::after { display:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-ring-title { display:grid; justify-items:center; gap:.25rem; color:rgb(var(--ring-color)); font-size:.68rem; font-weight:700; line-height:1.2; text-align:center; overflow-wrap:anywhere; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-rotator { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem .2rem; min-width:0; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-satellite { position:static; width:auto; height:auto; offset-path:none; animation:none; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-satellite-face { height:auto; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-logo { width:2.2rem; height:2.2rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-logo img { width:1.4rem; height:1.4rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-satellite-name { max-width:6rem; font-size:.66rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-galaxy-panel .skills-galaxy-satellite-name { position:static; width:auto; max-width:6rem; padding:0; background:none; font-size:.66rem; opacity:1; transform:none; }
 }
 @media (max-width:360px) {
-  .skills-stack-orbit { grid-template-columns:minmax(0,1fr); }
-  .skills-stack-ring-title { display:flex; align-items:center; justify-content:flex-start; gap:.4rem; }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-orbit { grid-template-columns:minmax(0,1fr); }
+  :where(.skills-galaxy-card:not(:has(.galaxy-3d))) .skills-stack-ring-title { display:flex; align-items:center; justify-content:flex-start; gap:.4rem; }
   .skills-galaxy-card { padding:.7rem; }
 }
 @media (prefers-reduced-motion:reduce) {
