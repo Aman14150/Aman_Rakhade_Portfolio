@@ -366,8 +366,11 @@ export function PortfolioPage() {
   // Over the page, the drawer is a dialog: the page behind it is inert, and focus comes back to the menu button when it closes.
   const profileCovers = profileOpen && !profileDesktop;
   const coveredBefore = useRef(false);
+  // The menu button is hidden while the drawer is open, so focus can only go back to it once it shows again.
+  const focusToggleNext = useRef(false);
   useEffect(() => {
-    if (coveredBefore.current && !profileCovers && !profileOpen) profileToggle.current?.focus({ preventScroll: true });
+    if (!profileOpen && (focusToggleNext.current || coveredBefore.current)) profileToggle.current?.focus({ preventScroll: true });
+    if (!profileOpen) focusToggleNext.current = false;
     coveredBefore.current = profileCovers;
   }, [profileCovers, profileOpen]);
 
@@ -376,8 +379,8 @@ export function PortfolioPage() {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (document.documentElement.dataset.playing) return; // the game takes Escape while it is open
+        focusToggleNext.current = true;
         setProfileOpen(false);
-        profileToggle.current?.focus();
       }
     };
     window.addEventListener("keydown", closeOnEscape);
@@ -494,7 +497,7 @@ export function PortfolioPage() {
         <ProfileDrawer
           open={profileOpen}
           desktop={profileDesktop}
-          onClose={(fromKeyboard) => { setProfileOpen(false); if (fromKeyboard) profileToggle.current?.focus(); }}
+          onClose={(fromKeyboard) => { focusToggleNext.current = fromKeyboard; setProfileOpen(false); }}
         />
 
         <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32" inert={profileCovers}>
