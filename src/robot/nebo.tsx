@@ -9,6 +9,8 @@ import type { Mood } from "@/robot/nebo-face";
 import type { Gesture, NeboModel, Pose } from "@/robot/nebo-model";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+/** The model behind the optional AI helper, named in the AI notice (for example "Google Gemini"). Empty: no name is shown. */
+const AI_NAME = process.env.NEXT_PUBLIC_GUIDE_AI_NAME?.trim() ?? "";
 const CANVAS = 300; // CSS pixels; Nebo is scaled from this size
 const LOOK_OVER_S = 1.8;
 const SLEEP_AFTER_S = 50;
@@ -32,14 +34,15 @@ const SECTION_NOTES: Record<SectionId, Reaction & { text: string }> = {
 /** What Nebo says when the visitor stops at one card. The keys are the ids on the page; keep each to two lines, with facts from portfolio.ts. */
 const CARD_NOTES: Record<string, Reaction & { text: string }> = {
   "project-talentmatch": { text: "Cut manual resume screening by about 80%.", mood: "starry", gesture: "talk", emoji: "🚀" },
+  "project-civicdesk": { text: "The current project: town services, each town's data kept apart.", mood: "cool", gesture: "talk", emoji: "🏛️" },
   "project-claims": { text: "Claims, policies and payments, all in one search.", mood: "starry", gesture: "talk", emoji: "🔎" },
   "project-fax": { text: "Reads clinical faxes. Accuracy rose from 90.3% to 93.4%.", mood: "starry", gesture: "talk", emoji: "📠" },
-  "project-mediassist": { text: "A hospital receptionist that answers around the clock.", mood: "happy", gesture: "talk", emoji: "🏥" },
+  "project-mediassist": { text: "A voice and chat receptionist in the works, with staff handoff.", mood: "happy", gesture: "talk", emoji: "🏥" },
   "project-yojna": { text: "Finds government schemes, by voice or text.", mood: "happy", gesture: "talk", emoji: "🗣️" },
   "project-diabetes": { text: "Machine learning basics, from training to a web form.", mood: "curious", gesture: "talk", emoji: "📈" },
   "project-doctordoor": { text: "Appointments, staff and records on one dashboard.", mood: "happy", gesture: "talk", emoji: "🩺" },
   "project-workhub": { text: "Team tasks and chat on one shared dashboard.", mood: "happy", gesture: "talk", emoji: "✅" },
-  "job-masycoda": { text: "The current job: AI for recruitment and healthcare.", mood: "cool", gesture: "talk", emoji: "💼" },
+  "job-masycoda": { text: "The current job: AI for recruitment and healthcare, and a town services platform.", mood: "cool", gesture: "talk", emoji: "💼" },
   "job-webbeta": { text: "Pages loaded 25% faster here, with new REST APIs.", mood: "happy", gesture: "talk", emoji: "⚡" },
   "job-codemate": { text: "Full-stack features with MongoDB, Express, React and Node.js.", mood: "happy", gesture: "talk", emoji: "🧩" },
   "job-ankhub": { text: "Where it began: responsive pages with HTML, CSS and JavaScript.", mood: "love", gesture: "talk", emoji: "🌱" },
@@ -95,6 +98,7 @@ function Answer({ message, guide, travelling }: { message: Message; guide: Guide
       ) : (
         <div key={index} className="nebo-step">
           {message.matched ? <p className="nebo-note">AI matched this to “{message.matched}”</p> : null}
+          {message.ai ? <p className="nebo-note">Picked by AI from the portfolio, word for word</p> : null}
           <p>{step.text}</p>
           {step.link ? <StepLink link={step.link} /> : null}
         </div>
@@ -630,6 +634,7 @@ export function Nebo({ guide }: { guide: Guide }) {
               <button type="submit" className="nebo-send" aria-label="Ask"><ArrowUp size={17} aria-hidden="true" /></button>
               <button type="button" className="nebo-close" aria-label="Close Nebo" title="Close Nebo" onClick={closeNebo}><X size={16} aria-hidden="true" /></button>
             </form>
+            {guide.helperOn ? <p className="nebo-ai-note">Some answers are processed by an AI model{AI_NAME ? ` (${AI_NAME})` : ""}. Don&apos;t type personal details. Figures always come from the portfolio.</p> : null}
           </div>
         </div>
       </section>

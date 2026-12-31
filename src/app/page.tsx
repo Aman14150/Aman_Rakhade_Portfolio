@@ -1,5 +1,4 @@
-import { PortfolioPage } from "@/components/portfolio-page";
-
+// The home content lives in the shared, persistent portfolio shell.
 export default function Home() {
-  return <PortfolioPage />;
+  return null;
 }

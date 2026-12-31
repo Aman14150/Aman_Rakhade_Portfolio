@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "export",
+  trailingSlash: true,
   basePath: "/Aman_Rakhade_Portfolio",
   env: {
     NEXT_PUBLIC_BASE_PATH: "/Aman_Rakhade_Portfolio",

@@ -7,6 +7,7 @@ import {
   profile,
   projects,
   skillGroups,
+  CIVICDESK_NAME,
   type Evidence,
   type ProjectEntry,
   type ProjectId,
@@ -95,6 +96,7 @@ const skillAliases: SkillHit[] = skills
 
 const projectAliases: Array<[ProjectId, string[]]> = [
   ["talentmatch", ["talentmatchai", "talentmatch ai", "talentmatch", "talent match", "resume screening", "screening platform", "candidate ranking", "resume matching", "shortlist", "shortlisting", "resume shortlisting", "resume scoring", "ats"]],
+  ["civicdesk", [...new Set([normalize(CIVICDESK_NAME), "civicdesk", "civic desk", "municipal services", "municipal platform", "municipal", "town clerk", "resident portal", "property tax"])]],
   ["claims", ["cognitive claims intelligence", "cognitive claims", "claims intelligence", "claim analysis", "insurance project", "claim project", "claim", "policy documents"]],
   ["fax", ["ai fax processing integration", "fax processing", "fax automation", "fax project", "nextgen", "fax", "emr"]],
   ["mediassist", ["mediassist", "medi assist", "media assist", "hospital receptionist", "receptionist", "reception", "voice bot", "voicebot", "appointment booking"]],
@@ -107,6 +109,7 @@ const projectAliases: Array<[ProjectId, string[]]> = [
 // Everyday words for what each project does, for visitors who don't use its own terms.
 const PLAIN_WORDS: Record<ProjectId, string> = {
   talentmatch: "cv cvs applicants candidates hiring recruiter narrow rank ranking compare job description points",
+  civicdesk: "municipal town towns clerk resident residents vehicle registration permit permits tax assessment payroll records import migration migrations release releases deployment staging tenant",
   claims: "insurer policyholder payout payment eligibility approve reject denied",
   fax: "clinical paper scan handwritten referral patient record queue",
   mediassist: "phone call bot virtual front desk book reschedule move cancel appointment after hours night hospital doctor",
@@ -123,8 +126,8 @@ const topics: Array<{ name: string; words: string[]; projects: ProjectId[] }> = 
   { name: "recruitment", words: ["recruitment", "recruiting", "hr", "screening", "candidates"], projects: ["talentmatch"] },
   { name: "voice and chat", words: ["voice", "speech", "audio", "chatbot", "chatbots", "conversational", "call", "calls", "multilingual", "assistant", "assistants"], projects: ["mediassist", "yojna"] },
   { name: "document", words: ["document", "documents", "pdf", "pdfs", "paperwork", "scanned", "forms", "invoice", "invoices"], projects: ["fax", "claims", "talentmatch"] },
-  { name: "public sector", words: ["government", "public"], projects: ["yojna"] },
-  { name: "full-stack web", words: ["web", "website", "websites", "fullstack", "dashboard", "dashboards"], projects: ["workhub", "doctordoor", "talentmatch"] },
+  { name: "public sector", words: ["government", "public"], projects: ["civicdesk", "yojna"] },
+  { name: "full-stack web", words: ["web", "website", "websites", "fullstack", "dashboard", "dashboards"], projects: ["civicdesk", "workhub", "doctordoor", "talentmatch"] },
 ];
 
 const jobAliases: Array<[string, string[]]> = [
@@ -136,13 +139,13 @@ const jobAliases: Array<[string, string[]]> = [
 
 // Common tools that are not in the portfolio. Naming them lets the guide say "not listed" instead of guessing.
 const NOT_LISTED: Record<string, string> = {
-  kubernetes: "Kubernetes", k8s: "Kubernetes", docker: "Docker", rust: "Rust", golang: "Go", ruby: "Ruby", rails: "Ruby on Rails", salesforce: "Salesforce",
+  kubernetes: "Kubernetes", k8s: "Kubernetes", rust: "Rust", golang: "Go", ruby: "Ruby", rails: "Ruby on Rails", salesforce: "Salesforce",
   sap: "SAP", angular: "Angular", vue: "Vue", svelte: "Svelte", django: "Django", laravel: "Laravel", kotlin: "Kotlin", swift: "Swift",
   flutter: "Flutter", android: "Android", ios: "iOS", cplusplus: "C++", csharp: "C#", dotnet: ".NET", scala: "Scala", spark: "Spark", databricks: "Databricks", snowflake: "Snowflake",
   kafka: "Kafka", redis: "Redis", graphql: "GraphQL", tableau: "Tableau", powerbi: "Power BI", "power bi": "Power BI", pytorch: "PyTorch", tensorflow: "TensorFlow", keras: "Keras",
   langchain: "LangChain", langgraph: "LangGraph", llamaindex: "LlamaIndex", pinecone: "Pinecone", jenkins: "Jenkins", ansible: "Ansible", figma: "Figma", photoshop: "Photoshop",
   excel: "Excel", wordpress: "WordPress", blockchain: "blockchain", solidity: "Solidity", unity: "Unity", mlops: "MLOps", airflow: "Airflow", hadoop: "Hadoop", elasticsearch: "Elasticsearch",
-  postgres: "PostgreSQL", postgresql: "PostgreSQL", oracle: "Oracle", cobol: "COBOL", matlab: "MATLAB", servicenow: "ServiceNow", "computer vision": "computer vision", "fine tuning": "model fine-tuning", "reinforcement learning": "reinforcement learning",
+  oracle: "Oracle", cobol: "COBOL", matlab: "MATLAB", servicenow: "ServiceNow", "computer vision": "computer vision", "fine tuning": "model fine-tuning", "reinforcement learning": "reinforcement learning",
 };
 
 const STOP = new Set(
@@ -150,7 +153,7 @@ const STOP = new Set(
 );
 
 const RULE_WORDS =
-  "email phone number linkedin github contact location salary notice relocate experience education project skills stack certification resume download company current result accuracy problem challenge tour hello thanks healthcare hospital insurance recruitment document voice government chatbot intern available availability developer engineer strength strengths weakness achievement compare favourite favorite recent latest website language nagpur india kubernetes salesforce angular django tensorflow pytorch weather".split(" ");
+  "precision recall provision email phone number linkedin github contact location salary notice relocate experience education project skills stack certification resume download company current result accuracy problem challenge tour hello thanks healthcare hospital insurance recruitment document voice government chatbot intern available availability developer engineer strength strengths weakness achievement compare favourite favorite recent latest website language nagpur india kubernetes salesforce angular django tensorflow pytorch weather".split(" ");
 
 const VOCAB = new Set<string>([
   ...Object.keys(REWRITES),
@@ -259,6 +262,7 @@ function aboutProject(id: ProjectId, q: Query): GuideAnswer {
   const project = projectById.get(id)!;
   const facet = facetOf(q);
   const name = shortTitle(project);
+  if (q.has("precision", "recall")) return notHere(`${q.has("recall") ? "Recall" : "Precision"} for ${name}`);
   const base = { target: projectTarget(id), label: name, project: id };
   if (facet === "accuracy" && !project.accuracy) return notHere(`An accuracy figure for ${name}`);
   const text: Record<Facet, string> = {
@@ -334,8 +338,10 @@ export const tour: GuideAnswer = {
   steps: [
     { target: "about", label: "Aman R. Rakhade", text: `This is Aman, an AI engineer in ${CITY}. He builds AI that reads documents, answers questions and passes the unclear cases to people.` },
     { target: "project-talentmatch", project: "talentmatch", label: "TalentMatchAI", text: "TalentMatchAI compares resumes with a job description and explains every score out of 100. It cut manual screening effort by about 80%." },
+    { target: "project-civicdesk", project: "civicdesk", label: CIVICDESK_NAME, text: `${CIVICDESK_NAME} is his current project: a municipal services platform for towns. He integrates its feature modules, tests them and releases them on AWS.` },
     { target: "project-fax", project: "fax", label: "AI Fax Processing", text: "In healthcare, this system reads incoming clinical faxes, matches the patient and creates the task. Accuracy went from 90.3% to 93.4%." },
-    { target: "project-mediassist", project: "mediassist", label: "MediAssist", text: "MediAssist answers hospital calls and chats, books appointments, and hands over to staff when needed." },
+    { target: "project-claims", project: "claims", label: "Cognitive Claims", text: "Cognitive Claims Intelligence links claims, policy information and financial records for grounded analysis." },
+    { target: "project-mediassist", project: "mediassist", label: "MediAssist", text: "MediAssist is voice and chat support being designed for hospital enquiries and appointments, with handover to staff. Its results are goals, not measured yet." },
     { target: "experience", label: "Experience", text: "Aman has been an AI Engineer at MaSyCoDa Solutions since November 2025, after three web development internships." },
     { target: "galaxy", label: "Python", skill: "Python", text: "This is his skills galaxy, my favourite place. Click any skill and I'll show you where he used it. Python, for example, runs through most of his AI work." },
     { target: "contact", label: "Contact", text: "That's the tour. If you have a role or project in mind, email is the fastest way to reach him.", link: emailLink },
@@ -455,8 +461,11 @@ export function answer(question: string, context: Context = {}): GuideAnswer {
   const named = findProjects(q);
   const facet = facetOf(q);
 
+  if (named.length === 1 && q.has("precision", "recall")) return aboutProject(named[0], q);
+  if (!named.length && q.has("precision", "recall")) return context.project ? aboutProject(context.project, q) : notHere(q.has("recall") ? "Recall" : "Precision");
+
   // Only a figure recorded as accuracy may answer an accuracy question.
-  const asksAccuracy = q.has("accuracy", "accurate", "precision", "recall") || /\b(percent|percentage|often|many)\b.*\b(right|correct|wrong|errors?)\b/.test(q.plain);
+  const asksAccuracy = q.has("accuracy", "accurate") || /\b(percent|percentage|often|many)\b.*\b(right|correct|wrong|errors?)\b/.test(q.plain);
   if (asksAccuracy && named.length === 1 && !projectById.get(named[0])!.accuracy) return notHere(`An accuracy figure for ${shortTitle(projectById.get(named[0])!)}`);
 
   if (named.length === 1 && q.has("languages", "language") && ["mediassist", "yojna"].includes(named[0]) && !q.has("programming", "stack")) return notHere(`${shortTitle(projectById.get(named[0])!)} is multilingual, but the list of languages`);
@@ -483,6 +492,7 @@ export function answer(question: string, context: Context = {}): GuideAnswer {
     return say(`${item.role} at ${item.company}, ${item.period.replace(" - ", " to ")}. ${item.bullets[0]}`, `job-${item.id}`, item.company, ["Which projects has Aman built?", "What did he do before that?", "What are his skills?"]);
   }
 
+  if (skill && q.phrase("can he", "does he know", "is he familiar", "does he have experience") && !q.has("project", "built")) return skillAnswer(skill);
   const detail = findDetail(q);
   if (detail?.project) return aboutProject(detail.project, facet && facet !== "period" ? q : { ...q, has: () => false, phrase: () => false });
   if (detail) {
@@ -541,7 +551,7 @@ export function answer(question: string, context: Context = {}): GuideAnswer {
     return {
       kind: "answer",
       steps: [
-        { target: "galaxy", label: "Azure services", skill: "Azure OpenAI", text: "Azure is Aman's main cloud. He used Azure OpenAI, Document Intelligence, Functions, Logic Apps and AI Search in client work. His AWS and Google Cloud knowledge comes mostly from training." },
+        { target: "galaxy", label: "Azure services", skill: "Azure OpenAI", text: `Azure is Aman's main cloud. He used Azure OpenAI, Document Intelligence, Functions, Logic Apps and AI Search in client work. Since October 2026 he also uses AWS hands-on in ${CIVICDESK_NAME}: ECS, ECR, RDS, Cognito, Bedrock and Terraform. SageMaker, Amazon Q and Google Cloud come from training badges.` },
         { target: "project-claims", project: "claims", label: "Azure in practice", text: "Cognitive Claims Intelligence is a good example. It connects Azure Document Intelligence, Synapse, Fabric, AI Search and Azure OpenAI." },
       ],
       followups: ["Does he know Logic Apps?", "Does he know AWS?", "Does he know Terraform?"],
@@ -577,7 +587,7 @@ export function answer(question: string, context: Context = {}): GuideAnswer {
   }
   const contentWords = q.words.filter((word) => !STOP.has(word) && word !== "guide");
   if (q.has("aman", "rakhade", "he", "him", "candidate", "person", "introduce", "bio", "summary", "profile", "engineer", "developer") && contentWords.every((word) => ["introduce", "introduction", "bio", "summary", "profile", "candidate", "person", "engineer", "developer", "yourself", "himself", "short", "brief", "quick", "guy", "exactly", "professionally", "living"].includes(word))) {
-    return say(`Aman R. Rakhade is an AI engineer in ${CITY}, working at ${currentJob.company}. He builds document extraction, search and voice assistants for recruitment, insurance and healthcare teams.`, "about", "Aman R. Rakhade", ["Which projects has Aman built?", "What is his experience?", "Take the one-minute tour"]);
+    return say(`Aman R. Rakhade is an AI engineer in ${CITY}, working at ${currentJob.company}. He builds AI systems for recruitment, insurance and healthcare, and contributes to a cloud-hosted municipal services platform.`, "about", "Aman R. Rakhade", ["Which projects has Aman built?", "What is his experience?", "Take the one-minute tour"]);
   }
   return unknown;
 }

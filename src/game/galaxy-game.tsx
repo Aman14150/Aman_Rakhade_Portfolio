@@ -375,7 +375,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
   }, [close]);
   const flyTo = useCallback((index: number) => {
     setInvite(false);
-    if (live.current.battle?.planet === index) say("Follow the red glow at the edge of the screen");
+    if (live.current.battle?.planet === index) say("This planet is under attack: fly there yourself");
     world.current?.flyTo(index);
   }, [say]);
   const open = useCallback((index: number) => world.current?.open(index), []);
@@ -398,7 +398,8 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
     const next = world.current?.next() ?? null;
     if (next !== null) flyTo(next);
     else if (live.current.docked !== null) world.current?.leave();
-    else say("Follow the red glow at the edge of the screen"); // the only planet left is under attack
+    else if (progress.visited.size < planets.length) say("Clear the attack to reach the last planet"); // only the planet under attack is left
+    else say("You have visited all the projects.");
   }, [flyTo, say]);
   const openOnPage = (id: ProjectId) => {
     leaving.current = true;
@@ -773,7 +774,7 @@ export default function GalaxyGame({ onClose, onOpenProject }: GameProps) {
             {phase === "done" ? (
               <>
                 <button ref={mainButton} key="next" type="button" className="game-main" onClick={goNext}>{left ? "Next planet" : "Back to space"}<ArrowRight size={17} aria-hidden="true" /></button>
-                <button type="button" onClick={() => openOnPage(planet.id)}>See on page<ArrowUpRight size={17} aria-hidden="true" /></button>
+                <button type="button" onClick={() => openOnPage(planet.id)}>Case study<ArrowUpRight size={17} aria-hidden="true" /></button>
                 <button type="button" className="game-icon" aria-label="Run the machine again" title="Run again" onClick={start}><RotateCcw size={17} aria-hidden="true" /></button>
               </>
             ) : null}

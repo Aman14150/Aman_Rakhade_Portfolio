@@ -1,0 +1,27 @@
+# Optional: the Cloudflare Worker that proxies Nebo's questions to the Gemini API.
+# Nothing here is deployed by the repository. See README, "Turn on Gemini answers".
+name = "nebo-portfolio-guide"
+main = "assistant/worker.ts"
+compatibility_date = "2026-12-30"
+
+[vars]
+GUIDE_MODEL = "gemini-3.5-flash-lite"
+GUIDE_ALLOWED_ORIGINS = "https://aman14150.github.io"
+# GUIDE_REASONING_EFFORT = "low"   # only if the model rejects the default "minimal"
+
+# The API key is a secret, never a var:  npx wrangler secret put GUIDE_API_KEY
+# Use a Google AI Studio project WITHOUT billing, so the free quota is the hard cost limit.
+
+# Rate limits. namespace_id is any number unique within your Cloudflare account. Period must be 10 or 60 seconds.
+# Cloudflare counts these per location and only approximately, so they slow floods but are not an exact quota.
+# The hard limit is the key from a project without billing: when its free quota runs out, Gemini refuses,
+# the Worker returns an error and Nebo uses its built-in answers. Nothing can be charged.
+[[ratelimits]]
+name = "NEBO_LIMIT"        # per visitor address
+namespace_id = "941501"
+simple = { limit = 6, period = 60 }
+
+[[ratelimits]]
+name = "NEBO_SITE_LIMIT"   # whole site
+namespace_id = "941502"
+simple = { limit = 12, period = 60 }

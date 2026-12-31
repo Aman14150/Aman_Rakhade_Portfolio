@@ -2,7 +2,7 @@
 // Only the name is shown, on the attackers themselves: no explanation, no tip. The names are general kinds of attack,
 // not claims about how a project was built.
 import { planets } from "./planets.ts";
-import type { ProjectId } from "../data/portfolio.ts";
+import type { GameProjectId } from "../data/portfolio.ts";
 
 /** What the attackers look like. */
 export type Look = "bug" | "virus" | "bot" | "worm" | "spy" | "lock";
@@ -14,7 +14,7 @@ export type Threat = {
   /** The colour the attackers glow in, and their tags. */
   glow: string;
   /** The one planet this attack goes for, or none for a common attack that can hit any planet. */
-  planet?: ProjectId;
+  planet?: GameProjectId;
 };
 
 /** Six different attackers that can turn up at any planet, in this order. */
@@ -30,6 +30,7 @@ export const commonThreats: Threat[] = [
 /** One attack for each planet, chosen to fit what its project works with. It leads that planet's attacks. */
 export const planetThreats: Threat[] = [
   { name: "Prompt injection", look: "virus", glow: "#b48cff", planet: "talentmatch" },
+  { name: "Access misuse", look: "bot", glow: "#c5b6fb", planet: "civicdesk" },
   { name: "Claim fraud", look: "spy", glow: "#ffd36b", planet: "claims" },
   { name: "Malware fax", look: "worm", glow: "#6ef0a8", planet: "fax" },
   { name: "Voice spoofing", look: "bot", glow: "#ff7ad9", planet: "mediassist" },
@@ -53,8 +54,9 @@ const phishing: Threat = { name: "Phishing email", look: "worm", glow: "#ff9ec7"
 const jailbreak: Threat = { name: "Jailbreak prompt", look: "bug", glow: "#fda4af" };
 
 /** The rest of each planet's attacks, after its own. Every planet has at least four, all different. */
-const moreThreats: Record<ProjectId, Threat[]> = {
+const moreThreats: Record<GameProjectId, Threat[]> = {
   talentmatch: [{ name: "Resume poisoning", look: "bug", glow: "#e0a3ff" }, { name: "Malicious PDF", look: "worm", glow: "#ff9d6b" }, crossSite, keyLeak],
+  civicdesk: [sqlInjection, crossSite, forgedRequest, keyLeak, { name: "Config tamper", look: "virus", glow: "#c5b6fb" }],
   claims: [{ name: "Forged document", look: "bug", glow: "#fde68a" }, { name: "Index poisoning", look: "virus", glow: "#93c5fd" }, phishing, { name: "Data exfiltration", look: "lock", glow: "#5eead4" }],
   fax: [sqlInjection, { name: "Patient data leak", look: "spy", glow: "#f472b6" }, { name: "Webhook spoofing", look: "bot", glow: "#fdba74" }, insider],
   mediassist: [{ name: "OAuth token theft", look: "lock", glow: "#a5b4fc" }, { name: "RAG poisoning", look: "virus", glow: "#c4b5fd" }, { name: "Calendar spam", look: "worm", glow: "#bef264" }, { name: "Vishing call", look: "bug", glow: "#fb923c" }],

@@ -347,7 +347,7 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
   const leave = () => {
     if (docked === null) return;
     worlds[docked].station.reset();
-    const next = nextPlanet(position, visited);
+    const next = nextPlanet(new Set([...visited, docked]), invaders.planet());
     // Turn towards somewhere new, and away from the planet that is right in front.
     yaw = next === null ? Math.PI * 1.5 : Math.atan2(planets[next].x - position.x, planets[next].z - position.z);
     velocity.set(0, 0, 9);
@@ -897,8 +897,8 @@ export function createWorld({ canvas, planetLabels, skillLabels, aim: scope, vis
       yaw = Math.PI;
     },
     leave,
-    /** The closest planet still to visit. */
-    next: () => nextPlanet(position, new Set([...visited, invaders.planet() ?? -1])),
+    /** The next planet still to visit, in portfolio order. Autopilot never flies to the planet under attack, so that one waits. */
+    next: () => nextPlanet(visited, invaders.planet()),
     /** Starts the machine. */
     run() {
       if (docked === null) return;

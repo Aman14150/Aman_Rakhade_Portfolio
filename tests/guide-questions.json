@@ -69,7 +69,7 @@
   {"q":"Does he work with AI agents and workflow automation?","expect":["skills","about","experience"],"kind":"skill-check"},
   {"q":"Has he tried voice tools like ElevenLabs or Whisper?","expect":["skills","project-mediassist","project-yojna"],"kind":"skill-check"},
   {"q":"Can he provision infrastructure with Terraform?","expect":["skills"],"kind":"skill-check"},
-  {"q":"Has he trained on Bedrock, SageMaker or Amazon Q?","expect":["skills","certifications"],"kind":"skill-check"},
+  {"q":"Has he trained on Bedrock, SageMaker or Amazon Q?","expect":["skills","certifications","project-civicdesk"],"kind":"skill-check"},
   {"q":"Does his Google Cloud training cover Cloud Functions and API Gateway?","expect":["skills","certifications"],"kind":"skill-check"},
   {"q":"Has he used Azure AI Search with Azure OpenAI?","expect":["skills","project-claims"],"kind":"skill-check"},
   {"q":"Does he know Logic Apps and Azure Functions?","expect":["skills","project-fax"],"kind":"skill-check"},

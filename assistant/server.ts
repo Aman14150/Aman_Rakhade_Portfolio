@@ -10,6 +10,9 @@ const handle = createHandler({
   baseUrl: (env.GUIDE_MODEL_URL ?? "http://localhost:11434/v1").replace(/\/$/, ""),
   model,
   apiKey: env.GUIDE_API_KEY,
+  naturalAnswers: env.GUIDE_NATURAL_ANSWERS === "true",
+  reasoningEffort: env.GUIDE_REASONING_EFFORT || undefined,
+  timeoutMs: env.GUIDE_TIMEOUT_MS ? Number(env.GUIDE_TIMEOUT_MS) : undefined,
   allowedOrigins: (env.GUIDE_ALLOWED_ORIGINS ?? "http://localhost:3000").split(",").map((item) => item.trim()),
 });
 

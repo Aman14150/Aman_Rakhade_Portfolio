@@ -8,8 +8,8 @@ import { commonOf, commonThreats, isCommon, planetThreats, poolOf, squadOf, targ
 
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
-test("every project has exactly one planet", () => {
-  assert.deepEqual(planets.map((planet) => planet.id).sort(), projects.map((project) => project.id).sort());
+test("every project has exactly one planet in portfolio order", () => {
+  assert.deepEqual(planets.map((planet) => planet.id), projects.map((project) => project.id));
 });
 
 test("planets, machines and skills never overlap, and all are inside the map", () => {
@@ -63,10 +63,24 @@ test("TalentMatchAI's results stand in order of score", () => {
   assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
 });
 
-test("the next planet is the closest one that has not been visited", () => {
-  assert.equal(nextPlanet(START, new Set()), 0);
-  assert.equal(nextPlanet(planets[0], new Set([0])), 1);
-  assert.equal(nextPlanet(START, new Set(planets.keys())), null);
+test("guided exploration visits unvisited projects in portfolio order", () => {
+  const visited = new Set<number>();
+  const actual: string[] = [];
+  for (let index = 0; index < planets.length; index++) {
+    const next = nextPlanet(visited);
+    assert.notEqual(next, null);
+    actual.push(planets[next!].id);
+    visited.add(next!);
+  }
+  assert.deepEqual(actual, ["talentmatch", "civicdesk", "fax", "claims", "mediassist", "yojna", "diabetes", "doctordoor", "workhub"]);
+  assert.equal(nextPlanet(visited), null);
+  assert.equal(nextPlanet(new Set([0, 2])), 1, "a manual visit to a later planet must not skip CivicDesk");
+  assert.equal(nextPlanet(new Set([0]), 1), 2, "autopilot never flies to the planet under attack");
+  assert.equal(nextPlanet(new Set([0, 2, 3, 4, 5, 6, 7, 8]), 1), null, "when only the attacked planet is left, there is no autopilot target");
+});
+
+test("the guided order is TalentMatchAI, CivicDesk, AI Fax, Claims, MediAssist, then the rest", () => {
+  assert.deepEqual(projects.map((project) => project.id), ["talentmatch", "civicdesk", "fax", "claims", "mediassist", "yojna", "diabetes", "doctordoor", "workhub"]);
 });
 
 test("names are joined as a sentence would", () => {

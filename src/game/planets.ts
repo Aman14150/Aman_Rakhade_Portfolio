@@ -1,6 +1,6 @@
 // The map of Nebo's Galaxy: one planet for each project, and skills floating between the projects that used them.
 // Project facts always come from portfolio.ts. Text inside a demo is made up, and the game says so.
-import { projects, skillGroups, type ProjectEntry, type ProjectId } from "../data/portfolio.ts";
+import { projects, skillGroups, type ProjectEntry, type GameProjectId } from "../data/portfolio.ts";
 
 /** Something drawn on a flat sheet that rides through a machine. */
 export type Art =
@@ -27,7 +27,7 @@ export type Demo = {
 };
 
 export type Planet = {
-  id: ProjectId;
+  id: GameProjectId;
   /** Short enough for a label in space. */
   name: string;
   x: number;
@@ -51,7 +51,7 @@ const ORANGE = "#ff8a5c";
 const resume = (accent: string, score: string, x: number): Result => ({ art: { kind: "paper", accent, score }, x, width: 1.95 });
 const fax = (tag: string, accent: string, x: number): Result => ({ art: { kind: "paper", accent, tag }, x, width: 1.95 });
 
-export const planets: Planet[] = [
+const planetDefinitions: Planet[] = [
   {
     id: "talentmatch", name: "TalentMatchAI", x: -9, y: 0.5, z: -34, radius: 6.2, colors: ["#d9622f", "#ffc48f", "#7a2d14"], bands: 1, ring: "#ffb08d",
     demo: {
@@ -61,6 +61,30 @@ export const planets: Planet[] = [
       inputs: [CYAN, PINK, YELLOW, GREEN, ORANGE].map((accent) => ({ kind: "paper", accent })),
       // They leave in the order they came in, and each one flies to its place in the ranking.
       results: [resume(CYAN, "71", 0), resume(PINK, "92", -4.4), resume(YELLOW, "58", 2.2), resume(GREEN, "84", -2.2), resume(ORANGE, "49", 4.4)],
+    },
+  },
+  {
+    id: "civicdesk", name: projects.find(project => project.id === "civicdesk")!.title, x: -45, y: 0.5, z: -23, radius: 5.2, colors: ["#7262b2", "#dacfef", "#423260"], bands: 0.65, ring: "#c5b6fb",
+    demo: {
+      machine: "core",
+      sign: "Resident and staff requests in, one town's records out",
+      steps: ["Sign in as resident or staff", "Check the role and the town", "Update only that town's records"],
+      inputs: [{ kind: "paper", accent: CYAN, title: "Permit" }, { kind: "paper", accent: PINK, title: "Tax bill" }, { kind: "paper", accent: YELLOW, title: "Old records" }],
+      results: [{ art: { kind: "panel", accent: CYAN, title: "Sample Town", columns: [
+        { head: "Residents", rows: ["Permit filed", "Tax paid"] },
+        { head: "Staff", rows: ["Permit approved", "Records imported"] },
+        { head: "Town data", rows: ["Kept separate", "IDs hidden"] },
+      ] }, x: 0, width: 9 }],
+    },
+  },
+  {
+    id: "fax", name: "AI Fax", x: -46, y: -2, z: -66, radius: 4.8, colors: ["#3f9d74", "#c9ffe2", "#17463a"], bands: 0.35, ring: "#7fe3b0",
+    demo: {
+      machine: "gate",
+      sign: "Faxes in, tasks or staff review out",
+      steps: ["Classify each fax", "Match the patient", "Send it to the right place"],
+      inputs: [CYAN, CYAN, YELLOW, CYAN].map((accent) => ({ kind: "paper", accent, title: "Fax" })),
+      results: [fax("Task created", GREEN, -4), fax("Task created", GREEN, -1.6), fax("Staff review", YELLOW, 4), fax("Task created", GREEN, 0.8)],
     },
   },
   {
@@ -75,16 +99,6 @@ export const planets: Planet[] = [
         { head: "Why", rows: ["Sources shown", "Decision explained"] },
         { head: "Payment", rows: ["Records matched", "Summary ready"] },
       ] }, x: 0, width: 9 }],
-    },
-  },
-  {
-    id: "fax", name: "AI Fax", x: -46, y: -2, z: -66, radius: 4.8, colors: ["#3f9d74", "#c9ffe2", "#17463a"], bands: 0.35, ring: "#7fe3b0",
-    demo: {
-      machine: "gate",
-      sign: "Faxes in, tasks or staff review out",
-      steps: ["Classify each fax", "Match the patient", "Send it to the right place"],
-      inputs: [CYAN, CYAN, YELLOW, CYAN].map((accent) => ({ kind: "paper", accent, title: "Fax" })),
-      results: [fax("Task created", GREEN, -4), fax("Task created", GREEN, -1.6), fax("Staff review", YELLOW, 4), fax("Task created", GREEN, 0.8)],
     },
   },
   {
@@ -158,6 +172,13 @@ export const planets: Planet[] = [
   },
 ];
 
+// Order is driven by the portfolio, including any future reordering.
+export const planets = projects.map(project => {
+  const planet = planetDefinitions.find(item => item.id === project.id);
+  if (!planet) throw new Error(`Missing Galaxy demo: ${project.id}`);
+  return planet;
+});
+
 /** Rings that give a push when Nebo flies through them. */
 export const boostRings = [
   { x: 0, z: -7, turn: 0 },
@@ -196,7 +217,7 @@ export type SkillStar = { name: string; x: number; z: number; color: string; pla
 /** Every skill that a project used floats near those projects. Both come from portfolio.ts, so a new skill finds its own place. */
 export const skillStars: SkillStar[] = [];
 for (const { name, evidence } of skillGroups.flatMap((group) => group.skills)) {
-  const used = evidence.flatMap((item) => (item.kind === "project" ? [planets.findIndex((planet) => planet.id === item.id)] : []));
+  const used = evidence.flatMap((item) => (item.kind === "project" ? [planets.findIndex((planet) => planet.id === item.id)] : [])).filter((index) => index >= 0);
   if (!used.length) continue;
   const middle = { x: used.reduce((sum, at) => sum + planets[at].x, 0) / used.length, z: used.reduce((sum, at) => sum + planets[at].z, 0) / used.length };
   const far = (x: number, z: number, things: Array<{ x: number; z: number }>, gap: number) => things.every((thing) => Math.hypot(thing.x - x, thing.z - z) > gap);
@@ -219,15 +240,9 @@ export function listOf(names: string[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** The closest planet that has not been visited yet, or null when all have been. */
-export function nextPlanet(from: { x: number; z: number }, visited: ReadonlySet<number>): number | null {
-  let best: number | null = null;
-  let shortest = Infinity;
-  planets.forEach((planet, index) => {
-    const distance = Math.hypot(planet.x - from.x, planet.z - from.z);
-    if (visited.has(index) || distance >= shortest) return;
-    best = index;
-    shortest = distance;
-  });
-  return best;
+/** The next unvisited project in the portfolio's order, not the nearest physical planet.
+ * `skip` is the planet under attack: autopilot never flies there, so the tour moves on to the one after it. */
+export function nextPlanet(visited: ReadonlySet<number>, skip: number | null = null): number | null {
+  const index = planets.findIndex((_, index) => !visited.has(index) && index !== skip);
+  return index === -1 ? null : index;
 }

@@ -34,6 +34,9 @@ jobs:
         run: npm ci
 
       - name: Build
+        env:
+          NEXT_PUBLIC_GUIDE_URL: ${{ vars.NEXT_PUBLIC_GUIDE_URL }}
+          NEXT_PUBLIC_GUIDE_AI_NAME: ${{ vars.NEXT_PUBLIC_GUIDE_AI_NAME }}
         run: npm run build
 
       - name: Upload artifact

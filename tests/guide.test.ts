@@ -94,3 +94,36 @@ test("the guide names only the city, never a fuller address (owner's rule)", () 
   }
   assert.match(answer("Where is Aman based?").steps.map((step) => step.text).join(" "), /\bNagpur\b/);
 });
+
+test("CivicDesk is recognized and recall is not substituted with accuracy", () => {
+  assert.equal(answer("What is CivicDesk?").steps[0].target, "project-civicdesk");
+  assert.match(said(answer("Which tools does CivicDesk use?")), /Terraform/);
+  assert.match(said(answer("Does he know Docker?")), /CivicDesk/);
+  for (const metric of ["precision", "recall"]) {
+    const response = answer(`What was the ${metric} for fax processing?`);
+    assert.equal(response.kind, "missing");
+    assert.ok(!said(response).includes("93.4"));
+    assert.match(said(response), new RegExp(metric, "i"));
+  }
+  assert.match(said(answer("What was the accuracy of fax processing?")), /93\.4%/);
+});
+
+test("CivicDesk's stack is answered from the portfolio, and hands-on AWS is kept apart from training", () => {
+  for (const skill of ["PostgreSQL", "Fastify", "Docker", "Terraform", "Cognito"]) {
+    const reply = answer(`Does he know ${skill}?`);
+    assert.equal(reply.kind, "answer", skill);
+    assert.match(said(reply), /CivicDesk/, skill);
+  }
+  assert.match(said(answer("Does he know AWS?")), /CivicDesk/);
+  assert.match(said(answer("Does he know SageMaker?")), /badge/);
+  assert.doesNotMatch(said(answer("Does he know SageMaker?")), /CivicDesk/);
+  assert.equal(answer("Tell me about the municipal platform").steps[0].project, "civicdesk");
+  assert.equal(tour.steps[2].project, "civicdesk");
+});
+
+test("questions on a case study follow the project on screen", () => {
+  const reply = answer("Which tools did it use?", { project: "civicdesk" });
+  assert.equal(reply.steps[0].project, "civicdesk");
+  assert.match(said(reply), /Fastify/);
+  assert.equal(answer("What was the precision?", { project: "fax" }).kind, "missing");
+});

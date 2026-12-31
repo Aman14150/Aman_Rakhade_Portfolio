@@ -7,11 +7,12 @@ Personal portfolio of Aman R. Rakhade, an AI Engineer. Nebo, a small 3D robot, f
 ## What's on the page
 
 - **Hero** – name, role, summary and resume
-- **Projects** – open **Explore project** for the problem, the solution, the result and pictures. TalentMatchAI shows app screens with made-up candidates; the claims and fax pictures are illustrations with sample data
+- **Projects** – short cards in one order: TalentMatchAI, CivicDesk (current project, shown under a stand-in name with sample data only), AI Fax Processing, Cognitive Claims Intelligence, MediAssist, then the learning projects. **Explore project** opens a case study at `/projects/<id>/`
+- **Case studies** – context, my part, an architecture diagram, engineering decisions, screens or an illustrated walkthrough (made-up data), results and limits, and skills you can press to see where else they were used. The header, profile panel, theme and Nebo stay; Back, Previous/Next and Contact lead on
 - **Experience** and **education**
 - **Skills** – a 3D galaxy: drag to spin it, or tap a skill to see where it was used
 - **Badges** and **Contact**
-- **Nebo's Galaxy** – an optional game: fly Nebo to eight planets, one for each project
+- **Nebo's Galaxy** – an optional game: fly Nebo to nine project-demo planets
 - **Nebo** – sleeps in the corner until the visitor scrolls, clicks or presses a key
 
 Dark is the default. The button in the top right corner switches to light, with the new colours spreading out from it.
@@ -25,7 +26,7 @@ Dark is the default. The button in the top right corner switches to light, with 
 
 ## Nebo's Galaxy
 
-A third-person game that opens over the page from **Play Nebo's Galaxy**. Nebo wears a winged jetpack, flies between eight planets and protects them from cyber attacks.
+A third-person game that opens over the page from **Play Nebo's Galaxy**. Nebo wears a winged jetpack, flies between nine planets and protects them from cyber attacks.
 
 - **Planets** – each is a project. Nothing opens by itself: Nebo waits beside a planet until the visitor presses **Open**. Its machine shows the idea with made-up data, then the card shows the real result from `portfolio.ts`.
 - **Skills** – every skill that a project used. Each one gives back 10% life (never above 100%), makes the laser quicker (up to 20 skills) and lights up the projects that used it. A skill comes back after 40 seconds, once Nebo is away from it.
@@ -45,7 +46,7 @@ question -> src/guide/engine.ts -> steps (text + where to go) -> page moves and 
 
 **Built-in answers (default).** `engine.ts` runs in the browser and answers only from `src/data/portfolio.ts`. It is instant, free, private and works on GitHub Pages. It handles spelling mistakes and common Hinglish. If a fact isn't in the portfolio, it says so.
 
-**AI helper (optional).** When the built-in rules can't place a question, `assistant/` can ask a language model which listed question it matches (`KNOWN_QUESTIONS` in `engine.ts`). The model only returns a number. Every word the visitor reads still comes from the portfolio, so the model can't invent facts, links or promises. If it is slow or down, the site carries on without it.
+**AI helper (optional).** When the built-in rules can't place a question, `assistant/` can ask a language model which listed question it matches (`KNOWN_QUESTIONS` in `engine.ts`). By default the model only returns a number, so the browser still supplies the approved facts. Optional grounded mode (below) can also rephrase selected short public answers, with deterministic fallbacks and explicit metric/absence handling. If the model is slow or unavailable, the site carries on without it.
 
 ### Turn on the AI helper
 
@@ -60,8 +61,9 @@ npm run dev:ai
 | `GUIDE_API_KEY` | none | Key for a hosted API. Keep it on the server, never in a `NEXT_PUBLIC_` setting |
 | `GUIDE_ALLOWED_ORIGINS` | `http://localhost:3000` | Sites allowed to use the helper, separated by commas |
 | `NEXT_PUBLIC_GUIDE_WAIT_MS` | `6000` | How long the site waits for the helper |
+| `NEXT_PUBLIC_GUIDE_AI_NAME` | none | Model named in Nebo's AI notice, for example `Google Gemini`. Empty: the notice names no model |
 
-A model on a laptop without a graphics card can take longer than 6 seconds. The site then turns the helper off for that visit. Raise `NEXT_PUBLIC_GUIDE_WAIT_MS` to try it anyway.
+A model on a laptop without a graphics card can take longer than 6 seconds. The site then turns the helper off for that visit. Raise `NEXT_PUBLIC_GUIDE_WAIT_MS` to try it anyway. Use Ollama for local testing only: on a laptop without a graphics card answers took 2 to 90 seconds, and a small model picks the right sentence less often. The live site should use a hosted model.
 
 ### Before hosting the helper
 
@@ -90,8 +92,12 @@ src/
   app/            Layout, metadata, fonts and styles:
                   globals.css, depth.css (3D look), nebo.css, header.css, light.css
   components/     Page sections, skills galaxy, profile panel, theme button
+  app/projects/[id]/  One static page per project (the body comes from the shared shell)
+  components/case-study.tsx     The case-study page body
+  components/project-visuals.tsx  Card illustrations and screenshots
   data/
-    portfolio.ts  All content: profile, experience, projects, skills, education, badges
+    portfolio.ts  All content: profile, experience, projects (in display order), skills, education, badges
+    case-studies.ts  The longer case-study text; facts must agree with portfolio.ts
   guide/
     engine.ts     Question in, answer steps out
     use-guide.ts  Conversation, tour, voice, optional AI helper
@@ -102,7 +108,7 @@ src/
     nebo-face.ts    Faces for each mood
     flight.ts       Where Nebo and the bubble float
   game/
-    planets.ts      The map, the eight demos and where skills float (data only)
+    planets.ts      The map, the nine demos and where skills float (data only)
     galaxy-game.tsx  Buttons, project card, keyboard and touch
     world.ts        Flying, camera and planets
     station.ts      The machines
@@ -120,7 +126,7 @@ src/
     merge.ts        Joins parts that never move, for speed
     paint.ts        Pictures drawn in code
     use-game.ts     Downloads the game when it is needed
-assistant/        Optional AI helper
+assistant/        Optional AI helper: handler.ts (rules), server.ts (local), worker.ts (Cloudflare), mock-model.ts (no key)
 tests/            190 visitor questions, the server checks and the game map
 public/           Portrait, resume, badges, app screens, logos
 ```
@@ -129,7 +135,9 @@ public/           Portrait, resume, badges, app screens, logos
 
 Change facts in `src/data/portfolio.ts`; the page and the guide both read from it.
 
-- **`projects`** – `images` adds pictures to **Explore project**
+- **`projects`** – the order here is the order of the cards, the case studies' Previous/Next, Nebo's tour of projects and the game's guided **Next**. `images` adds pictures to the case study
+- **CivicDesk's name** – change `CIVICDESK_NAME` in `portfolio.ts`; the card, case study, planet and Nebo all follow
+- **`case-studies.ts`** – one entry per project. Walkthrough values are made up and are never sent to the AI model
 - **`skillGroups`** – `evidence` lists where a skill was used. Only add a project or job that really used it
 - New project: also add a line to `CARD_NOTES` in `src/robot/nebo.tsx`, and its everyday names to `projectAliases` and `PLAIN_WORDS` in `engine.ts`. Give it a planet in `src/game/planets.ts`; `npm test` checks that it has one and that nothing overlaps
 
@@ -192,3 +200,38 @@ The site is served from `/Aman_Rakhade_Portfolio`. If the repository or domain c
 - With reduced motion turned on, the page jumps instead of scrolling, Nebo keeps still and the theme changes at once.
 - The guide can be paused, skipped or stopped. It pauses by itself if the visitor scrolls.
 - Everything works with a keyboard; Escape closes the guide.
+
+## Nebo with Gemini (optional, free tier)
+
+The rule-based engine (`src/guide/engine.ts`) always answers first and stays the fallback. **The model never writes text a visitor reads**: it only picks from lists, and the helper shows the picked text word for word.
+
+- Default: for a question the rules can't place, it picks the listed question that asks the same thing.
+- With `GUIDE_NATURAL_ANSWERS=true`, on a case study it may instead pick the approved sentence of that project (from `portfolio.ts` and `case-studies.ts`, never the made-up walkthrough) that answers the question (`factLines` in `assistant/handler.ts`).
+
+Always deterministic: anything the rules can place, figures (accuracy, precision, recall, percentages, counts), missing facts ("not listed"), contact details, links and the tour. A reply that isn't a valid pick is ignored. If the model is slow, fails or hits a rate limit, the site turns it off for the visit and carries on with the built-in answers. If the visitor opens another page while waiting, the late answer is not used. When it is on, the question box shows a short notice that an AI model processes some answers, and picked answers are marked.
+
+### Check it locally without a key
+
+```bash
+npm run mock:ai                                   # pretend model on http://localhost:11500/v1
+GUIDE_MODEL_URL=http://localhost:11500/v1 GUIDE_MODEL=mock GUIDE_NATURAL_ANSWERS=true npm run dev:ai
+```
+
+Open a case study, ask Nebo something the rules don't know (for example "describe the login split"), and the answer is one of the project's approved sentences. `MOCK_MODEL=fail npm run mock:ai` shows the fallback; `MOCK_MODEL=invent npm run mock:ai` shows a model's own wording being dropped. `npm test` covers the same cases with a fake model.
+
+### Turn it on with Gemini (owner's decision, nothing here deploys)
+
+1. In Google AI Studio, create an API key in a project **without billing**, so the free quota is the hard cost limit. Check the model's current free limits on the AI Studio rate-limit page; they change.
+2. Try it locally first (the key stays in your shell, never in a file):
+   ```bash
+   export GUIDE_MODEL_URL=https://generativelanguage.googleapis.com/v1beta/openai
+   export GUIDE_MODEL=gemini-3.5-flash-lite
+   export GUIDE_NATURAL_ANSWERS=true
+   read -s GUIDE_API_KEY && export GUIDE_API_KEY
+   npm run dev:ai
+   ```
+   If the model rejects `reasoning_effort`, the helper retries without it; `GUIDE_REASONING_EFFORT=low` sets another value.
+3. To host it: `npx wrangler login`, then `npx wrangler secret put GUIDE_API_KEY`, then `npx wrangler deploy` (uses `wrangler.toml`: 6 questions a minute per visitor, 12 for the whole site, only `https://aman14150.github.io` allowed). Cloudflare counts these limits per location and only approximately, so they slow floods rather than enforce an exact quota; the key from a project without billing is what keeps the cost at zero.
+4. In GitHub, add the repository **variable** (not a secret, it is a public URL) `NEXT_PUBLIC_GUIDE_URL` = the Worker URL. The deploy workflow passes it to the build. Without it, the live site uses only the built-in answers. Also add the variable `NEXT_PUBLIC_GUIDE_AI_NAME` = `Google Gemini`, so Nebo's AI notice names the model.
+
+Never put the Gemini key in the site, in GitHub, in `.env` files that are committed, or in any `NEXT_PUBLIC_` setting.

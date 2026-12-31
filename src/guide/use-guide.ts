@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ProjectId } from "@/data/portfolio";
+import { projects, type ProjectId } from "@/data/portfolio";
 import { answer, type GuideAnswer, type Step } from "@/guide/engine";
 import { cancelMove, clearMark, isOwnMove, OWN_MOVES, showOnPage } from "@/guide/page-motion";
 
@@ -21,6 +21,8 @@ export type Message = {
   state: "thinking" | "playing" | "paused" | "done";
   /** The listed question the AI helper matched this one to. */
   matched?: string;
+  /** The AI helper worded this answer from the approved facts. */
+  ai?: boolean;
 };
 
 const readingTime = (text: string) => 1400 + text.split(" ").length * 230;
@@ -36,8 +38,9 @@ function speak(text: string): Promise<void> {
 }
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
-/** `onStep` lets the page open whatever a step points at, such as a hidden project, before moving there. */
-export function useGuide(onStep: (step: Step) => void) {
+/** `onStep` lets the page open whatever a step points at, such as a hidden project, before moving there.
+ * It may return a different step to show instead. */
+export function useGuide(onStep: (step: Step) => void | Step | Promise<void | Step>) {
   const [open, setOpen] = useState(false);
   const [voice, setVoice] = useState(false);
   const [helperOn, setHelperOn] = useState(Boolean(HELPER_URL));
@@ -52,6 +55,8 @@ export function useGuide(onStep: (step: Step) => void) {
   const voiceOn = useRef(false);
   const project = useRef<ProjectId | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
+  /** Counts the visitor's own page changes (a link to another page, back or forward), from the moment they start. */
+  const navigations = useRef(0);
 
   const patch = useCallback((id: number, change: Partial<Message>) => {
     setMessages((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -81,8 +86,10 @@ export function useGuide(onStep: (step: Step) => void) {
   }, [patch]);
 
   /** Show one step: used while presenting, and when a visitor reopens an earlier answer. */
-  const show = useCallback((step: Step) => {
-    onStep(step);
+  const setProjectContext = useCallback((id: ProjectId) => { project.current = id; }, []);
+  const show = useCallback(async (asked: Step) => {
+    // The page may point the step somewhere else, e.g. keep Nebo on the case study that is open.
+    const step = (await onStep(asked)) ?? asked;
     if (step.project) project.current = step.project;
     const now: Scene = { target: step.target, skill: step.skill, arrived: !step.target };
     scene.current = now;
@@ -117,8 +124,8 @@ export function useGuide(onStep: (step: Step) => void) {
     }
   }, [patch, show]);
 
-  /** Ask the AI helper which known question an unclear one matches. It never supplies wording. */
-  const findMatch = useCallback(async (question: string): Promise<string | null> => {
+  /** Ask the optional helper which listed question, or which approved sentence of the project on screen, fits. */
+  const findMatch = useCallback(async (question: string, projectId?: ProjectId): Promise<{ question?: string; text?: string; project?: string } | null> => {
     const controller = new AbortController();
     request.current = controller;
     const timer = window.setTimeout(() => controller.abort(), HELPER_WAIT_MS);
@@ -127,12 +134,16 @@ export function useGuide(onStep: (step: Step) => void) {
       const response = await fetch(HELPER_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, project: projectId }),
         signal: controller.signal,
       });
       if (!response.ok) throw new Error("helper unavailable");
-      const data = (await response.json()) as { question?: unknown };
-      return typeof data.question === "string" ? data.question : null;
+      const data = (await response.json()) as { question?: unknown; text?: unknown; project?: unknown };
+      return {
+        question: typeof data.question === "string" ? data.question : undefined,
+        text: typeof data.text === "string" ? data.text : undefined,
+        project: typeof data.project === "string" ? data.project : undefined,
+      };
     } catch {
       if (run.current === token) setHelperOn(false);
       return null;
@@ -154,12 +165,28 @@ export function useGuide(onStep: (step: Step) => void) {
     setMessages((list) => [...list.slice(-19), {
       id, question, steps: result.steps, shown: 0, kind: result.kind, followups: result.followups, state: "thinking",
     }]);
+    // Only questions the rules can't place go to the helper (same rule as assistant/handler.ts).
     if (result.kind === "unknown" && helperOn) {
-      const matched = await findMatch(question);
+      const page = window.location.pathname;
+      // Only the project whose case study is open may lend its facts; the talk's context (project.current) can be older.
+      const onScreen = project.current && page.includes(`/projects/${project.current}/`) ? project.current : undefined;
+      const moves = navigations.current;
+      const remote = await findMatch(question, onScreen);
       if (run.current !== token) return;
-      if (matched) {
-        result = answer(matched);
-        patch(id, { kind: result.kind, followups: result.followups, matched });
+      // The visitor started opening another page while waiting: show the built-in answer in place, without moving them.
+      if (navigations.current !== moves || window.location.pathname !== page) {
+        patch(id, { shown: result.steps.length, state: "done" });
+        return;
+      }
+      if (remote?.question) {
+        result = answer(remote.question, { project: onScreen });
+        patch(id, { kind: result.kind, followups: result.followups, matched: remote.question });
+      } else if (remote?.text && onScreen && remote.project === onScreen) {
+        // An approved sentence of the project on screen, picked by the model. Nebo stays on that project.
+        const title = projects.find((item) => item.id === onScreen)?.title ?? onScreen;
+        const followups = answer(title, { project: onScreen }).followups;
+        result = { kind: "answer", steps: [{ target: `project-${onScreen}`, project: onScreen, label: title, text: remote.text }], followups };
+        patch(id, { kind: result.kind, followups: result.followups, ai: true });
       }
     }
     await play(id, result, token);
@@ -178,6 +205,21 @@ export function useGuide(onStep: (step: Step) => void) {
     if (!voiceOn.current) window.speechSynthesis?.cancel();
   }, []);
 
+  // A link to another page (or back/forward) counts as soon as it is used, before the address changes.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      if (link instanceof HTMLAnchorElement && link.origin === window.location.origin && link.pathname !== window.location.pathname) navigations.current += 1;
+    };
+    const onHistory = () => { navigations.current += 1; };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onHistory);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onHistory);
+    };
+  }, []);
+
   // If the visitor moves the page while the guide is presenting, it waits instead of pulling them back.
   const playing = messages.find((item) => item.state === "playing")?.id;
   useEffect(() => {
@@ -191,7 +233,7 @@ export function useGuide(onStep: (step: Step) => void) {
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
-  return { open, setOpen, close, voice, toggleVoice, messages, ask, pause, next, stop, show, helperOn, scene };
+  return { open, setOpen, close, voice, toggleVoice, messages, ask, pause, next, stop, show, helperOn, scene, setProjectContext };
 }
 
 export type Scene = { target?: string; skill?: string; arrived: boolean };

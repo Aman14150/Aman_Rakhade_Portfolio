@@ -8,7 +8,7 @@ const PARTS = [
   ".contact-intro p", ".contact-feature", ".contact-row",
 ].join(",");
 
-export function useReveal(): void {
+export function useReveal(route: string): void {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Parts already on screen stay as they are, and without JavaScript everything is simply visible.
@@ -29,5 +29,5 @@ export function useReveal(): void {
       watcher.disconnect();
       for (const part of parts) delete part.dataset.reveal;
     };
-  }, []);
+  }, [route]);
 }

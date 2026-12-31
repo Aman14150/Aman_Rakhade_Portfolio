@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { caseStudies } from "@/data/case-studies";
+import { ProjectCaseStudy, projectPath } from "@/components/case-study";
+import { ProjectVisual, projectVariants } from "@/components/project-visuals";
 
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH ?? "");
 
@@ -14,9 +19,6 @@ import {
   FileText,
   Gamepad2,
   Mail,
-  Menu,
-  ScanLine,
-  Search,
   Phone,
   Sparkles,
   UserRound,
@@ -36,7 +38,6 @@ import {
   navigation,
   profile,
   projects,
-  type ProjectEntry,
   type ProjectId,
 } from "@/data/portfolio";
 import { SkillsGalaxy } from "@/components/skills-galaxy";
@@ -50,7 +51,8 @@ import { Nebo } from "@/robot/nebo";
 import { BackToTop } from "@/components/back-to-top";
 import { CopyEmailButton } from "@/components/copy-email-button";
 import { DownloadIcon } from "@/components/download-icon";
-import { ProfileDrawer } from "@/components/profile-drawer";
+import { ProfileScene, ProfileSidebar, ProfileToggle, closeProfile } from "@/components/profile-shell";
+import { NotFoundSection } from "@/components/not-found-section";
 import { GitHubIcon, LinkedinIcon } from "@/components/social-icons";
 
 // Long sections must reveal as soon as they enter a small viewport.
@@ -87,55 +89,6 @@ function HeroIllustration() {
   );
 }
 
-function ProjectVisual({ variant }: { variant: "talent" | "claims" | "fax" }) {
-  if (variant === "talent") {
-    return (
-      <div className="project-visual project-visual-talent" role="img" aria-label="Illustration of resumes and job requirements becoming an explained shortlist">
-        <div className="project-visual-top"><span className="project-visual-light" /> Screening workspace</div>
-        <div className="project-visual-stage project-visual-talent-stage">
-          <div className="visual-talent-inputs">
-            <div className="visual-talent-heading"><span>Source inputs</span><em>OCR + normalize</em></div>
-            <div className="visual-talent-input-row"><UserRound size={17} /><span><strong>Candidate resumes</strong><small>Skills and experience</small></span></div>
-            <div className="visual-talent-input-row"><FileText size={17} /><span><strong>Job description</strong><small>Role requirements</small></span></div>
-          </div>
-          <div className="visual-flow-line"><span /><span /><span /></div>
-          <div className="visual-talent-shortlist">
-            <div className="visual-talent-heading"><span>Ranked shortlist</span><em>For review</em></div>
-            <div className="visual-talent-match"><span className="visual-talent-avatar">A</span><span><strong>Profile A</strong><small>Skills aligned</small></span><span className="visual-talent-check">✓</span></div>
-            <div className="visual-talent-match"><span className="visual-talent-avatar">B</span><span><strong>Profile B</strong><small>Relevant experience</small></span><span className="visual-talent-check">✓</span></div>
-            <div className="visual-talent-explain"><Sparkles size={13} /> Explainable matches</div>
-          </div>
-        </div>
-        <div className="project-visual-bottom"><span>Extract</span><span>Compare</span><span>Explain</span></div>
-      </div>
-    );
-  }
-  if (variant === "claims") {
-    return (
-      <div className="project-visual project-visual-claims" role="img" aria-label="Illustration of linked claims and policy records producing a grounded summary">
-        <div className="project-visual-top"><span className="project-visual-light" /> Claims workspace</div>
-        <div className="project-visual-stage project-visual-claims-stage">
-          <div className="visual-records"><span><FileText size={15} /> Claim</span><span><FileText size={15} /> Policy</span><span><FileText size={15} /> Finance</span></div>
-          <div className="visual-search-node"><Search size={19} /></div>
-          <div className="visual-summary-panel"><small>Grounded summary</small><i /><i /><i /><div><span>Source 01</span><span>Source 02</span></div></div>
-        </div>
-        <div className="project-visual-bottom"><span>Connect</span><span>Retrieve</span><span>Summarize</span></div>
-      </div>
-    );
-  }
-  return (
-    <div className="project-visual project-visual-fax" role="img" aria-label="Illustration of a clinical fax moving through extraction and staff review">
-      <div className="project-visual-top"><span className="project-visual-light" /> Clinical intake</div>
-      <div className="project-visual-stage project-visual-fax-stage">
-        <div className="visual-fax-sheet"><ScanLine size={22} /><i /><i /><i /><small>Incoming fax</small></div>
-        <div className="visual-fax-connector"><span /><span /><span /></div>
-        <div className="visual-review-panel"><small>Review queue</small><span><b /> Classified</span><span><b /> Fields extracted</span><span><b /> Patient check</span></div>
-      </div>
-      <div className="project-visual-bottom"><span>Classify</span><span>Match</span><span>Route</span></div>
-    </div>
-  );
-}
-
 // Cards swing up from below, as if the page had depth.
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 44, rotateX: 16, transformPerspective: 1100 },
@@ -155,22 +108,8 @@ const stagger: Variants = {
   },
 };
 
-function ProjectShots({ images }: { images: ProjectEntry["images"] }) {
-  if (!images) return null;
-  return (
-    <div className="project-shots">
-      {images.map((image) => (
-        <figure key={image.src}>
-          <a href={`${BASE}${image.src}`} target="_blank" rel="noreferrer" aria-label={`Open full size: ${image.alt}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${BASE}${image.src}`} alt={image.alt} width={image.width} height={image.height} loading="lazy" decoding="async" />
-          </a>
-          <figcaption>{image.caption}</figcaption>
-        </figure>
-      ))}
-    </div>
-  );
-}
+/** Cards shown before "More projects": TalentMatchAI, CivicDesk, AI Fax and Cognitive Claims. */
+const featuredCount = 4;
 
 const projectRowAccents = [
   "project-row-accent-cyan",
@@ -206,14 +145,18 @@ type ExperienceItem = {
 /** Sections with no tab of their own, and the tab that stays lit while they are on screen. */
 const tabOf: Record<string, string> = { "#certifications": "#skills" };
 
+const MotionLink = motion.create(Link);
+
 function SectionNavigation({
   activeSection,
   variant = "desktop",
   onNavigate,
+  fromDetail = false,
 }: {
   activeSection: string;
   variant?: "desktop" | "mobile";
   onNavigate?: (href: string) => void;
+  fromDetail?: boolean;
 }) {
   const isMobile = variant === "mobile";
 
@@ -224,9 +167,9 @@ function SectionNavigation({
         const isActive = activeSection === item.href;
 
         return (
-          <motion.a
+          <MotionLink
             key={item.href}
-            href={item.href}
+            href={fromDetail ? `/${item.href}` : item.href}
             aria-label={item.label}
             aria-current={isActive ? "location" : undefined}
             onClick={() => onNavigate?.(item.href)}
@@ -247,7 +190,7 @@ function SectionNavigation({
               </span>
               {isMobile ? <span className="mobile-menu-label">{item.label}</span> : <span className="section-nav-label"><span className="section-nav-label-text"><span className="nav-label-full">{item.label}</span><span className="nav-label-compact" aria-hidden="true">{compactNavLabels[item.href]}</span></span></span>}
             </span>
-          </motion.a>
+          </MotionLink>
         );
       })}
     </nav>
@@ -290,28 +233,42 @@ function ExperienceList({ items, activeId }: { items: ExperienceItem[]; activeId
 
 export function PortfolioPage() {
   const [activeSection, setActiveSection] = useState("#about");
-  useReveal();
+  const pathname = usePathname();
+  const router = useRouter();
+  const detailProject = projects.find(item => pathname?.replace(/\/$/, "") === `/projects/${item.id}`);
+  // Any other address (an old or mistyped link) gets the not-found panel, not the home page.
+  const isHome = !pathname || pathname === "/";
+  useReveal(pathname ?? "/");
   const [activeExperienceId, setActiveExperienceId] = useState(`job-${experiences[0].id}`);
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
-  // Desktop docks the profile as a side rail; smaller screens stack it above the page.
-  const [profileDesktop, setProfileDesktop] = useState(true);
-  const profileToggle = useRef<HTMLButtonElement>(null);
   const [showMoreProjects, setShowMoreProjects] = useState(false);
   const anchorNavigationRef = useRef<string | null>(null);
   const anchorNavigationTimerRef = useRef<number | null>(null);
   const anchorNavigationReleaseRef = useRef<(() => void) | null>(null);
-  const [featuredProject, ...remainingProjects] = projects;
+
   const { Game, play, prepare, stop, label } = useGame();
   const [focusSkill, setFocusSkill] = useState<{ name: string; id: number } | null>(null);
   // Before Nebo goes somewhere, open whatever hides it.
-  const onStep = useCallback((step: Step) => {
-    if (step.project && projects.findIndex((project) => project.id === step.project) > 2) setShowMoreProjects(true);
+  const onStep = useCallback(async (step: Step) => {
+    if (step.project && projects.findIndex((project) => project.id === step.project) >= featuredCount) setShowMoreProjects(true);
     setFocusSkill((old) => (step.skill ? { name: step.skill, id: (old?.id ?? 0) + 1 } : null));
-    setProfileOpen(false);
-  }, []);
+    closeProfile();
+    if (detailProject && step.target && !document.getElementById(step.target)) {
+      // On a case study, another project opens its own case study; anything else is on the home page.
+      const otherProject = step.project && step.target === `project-${step.project}` ? step.project : null;
+      // A step with its own link (such as "not listed: email Aman") needs no trip home: Nebo stays on this case study.
+      if (step.link && !otherProject) return { ...step, target: `project-${detailProject.id}` };
+      router.push(otherProject ? projectPath(otherProject) : "/", { scroll: !otherProject ? false : true });
+      // Wait for the home content to mount before Nebo focuses its target.
+      const deadline = performance.now() + 4000;
+      while (!document.getElementById(step.target) && performance.now() < deadline) {
+        await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+      }
+    }
+  }, [detailProject, router]);
   const guide = useGuide(onStep);
-  const { ask, open: guideOpen } = guide;
+  const { ask, open: guideOpen, setProjectContext } = guide;
+  useEffect(() => { if (detailProject) setProjectContext(detailProject.id); }, [detailProject, setProjectContext]);
   const askAboutSkill = useCallback((name: string) => void ask(`Does he know ${name}?`), [ask]);
   useDepth();
   const experienceItems: ExperienceItem[] = experiences.map((experience) => ({
@@ -339,60 +296,32 @@ export function PortfolioPage() {
     anchorNavigationTimerRef.current = window.setTimeout(releaseNavigation, 3000);
   };
 
-  /** Leaves the game and shows a project's card on the page. */
+  /** Leaves the game and opens the project case study. */
   const openProject = (id: ProjectId) => {
     stop();
-    if (projects.findIndex((project) => project.id === id) > 2) setShowMoreProjects(true);
-    beginAnchorNavigation("#projects");
-    window.setTimeout(() => {
-      const card = document.getElementById(`project-${id}`);
-      card?.querySelector("details")?.setAttribute("open", "");
-      card?.scrollIntoView({ block: "start" });
-      card?.querySelector("summary")?.focus({ preventScroll: true });
-    }, 80);
+    router.push(projectPath(id));
   };
 
-  const toggleProfile = () => setProfileOpen((open) => !open);
-
-  // Rail or overlay follows the screen as it changes, also while the drawer is open (a window made narrower, a tablet turned).
+  // A case study opened from the page starts at its top, and its title takes the focus so screen readers announce it.
+  // (The page segment renders nothing, so the router has no element of its own to scroll to.)
+  const shownRoute = useRef(pathname);
   useEffect(() => {
-    const wide = window.matchMedia("(min-width: 1100px)");
-    const sync = () => setProfileDesktop(wide.matches);
-    sync();
-    wide.addEventListener("change", sync);
-    return () => wide.removeEventListener("change", sync);
-  }, []);
-
-  // Over the page, the drawer is a dialog: the page behind it is inert, and focus comes back to the menu button when it closes.
-  const profileCovers = profileOpen && !profileDesktop;
-  const coveredBefore = useRef(false);
-  // The menu button is hidden while the drawer is open, so focus can only go back to it once it shows again.
-  const focusToggleNext = useRef(false);
-  useEffect(() => {
-    if (!profileOpen && (focusToggleNext.current || coveredBefore.current)) profileToggle.current?.focus({ preventScroll: true });
-    if (!profileOpen) focusToggleNext.current = false;
-    coveredBefore.current = profileCovers;
-  }, [profileCovers, profileOpen]);
+    if (shownRoute.current === pathname) return;
+    shownRoute.current = pathname;
+    if (!detailProject) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.getElementById("case-title")?.focus({ preventScroll: true });
+  }, [pathname, detailProject]);
 
   useEffect(() => {
-    if (!profileOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (document.documentElement.dataset.playing) return; // the game takes Escape while it is open
-        focusToggleNext.current = true;
-        setProfileOpen(false);
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [profileOpen]);
-
-  useEffect(() => {
+    if (detailProject) return;
     const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
     if (!sections.length) return;
     let frame = 0;
     const updateActiveSection = () => {
       frame = 0;
+      // A late resize or scroll after leaving for a case study must not write a home section into its address.
+      if (window.location.pathname.includes("/projects/")) return;
       const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
       const viewportBottom = window.innerHeight;
       const atBottom = window.scrollY + viewportBottom >= document.documentElement.scrollHeight - 4;
@@ -434,6 +363,12 @@ export function PortfolioPage() {
     const scheduleUpdate = () => {
       if (!frame) frame = window.requestAnimationFrame(updateActiveSection);
     };
+    const initialHash = window.location.hash;
+    if (initialHash && document.getElementById(initialHash.slice(1))) {
+      anchorNavigationRef.current = initialHash;
+      document.getElementById(initialHash.slice(1))?.scrollIntoView({ block: "start", behavior: "instant" });
+      window.requestAnimationFrame(() => { if (anchorNavigationRef.current === initialHash) anchorNavigationRef.current = null; });
+    }
     updateActiveSection();
     const observer = new ResizeObserver(scheduleUpdate);
     sections.forEach((section) => observer.observe(section));
@@ -447,7 +382,7 @@ export function PortfolioPage() {
       window.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
     };
-  }, []);
+  }, [pathname, detailProject]);
 
   useEffect(() => {
     const section = document.querySelector<HTMLElement>("#experience");
@@ -488,39 +423,26 @@ export function PortfolioPage() {
       window.removeEventListener("resize", scheduleUpdate);
       anchorNavigationReleaseRef.current?.();
     };
-  }, []);
+  }, [pathname]);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`portfolio-scene ${profileOpen ? "profile-is-open" : ""}`}>
+      <ProfileScene>
         <a href="#main-content" className="skip-link">Skip to content</a>
-        <ProfileDrawer
-          open={profileOpen}
-          desktop={profileDesktop}
-          onClose={(fromKeyboard) => { focusToggleNext.current = fromKeyboard; setProfileOpen(false); }}
-        />
+        <ProfileSidebar />
 
-        <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32" inert={profileCovers}>
+        <div className="portfolio-layout mx-auto w-full max-w-[80rem] px-4 pb-16 pt-28 sm:px-6 lg:px-8 lg:pt-32">
           <div className="header-backdrop" aria-hidden="true" />
           <header className="top-bar">
-            <button
-              type="button"
-              className="profile-toggle"
-              ref={profileToggle}
-              aria-label={profileOpen ? "Close profile sidebar" : "Open profile"}
-              aria-expanded={profileOpen}
-              aria-controls="profile-sidebar"
-              onClick={(event) => { toggleProfile(); if (event.detail > 0) event.currentTarget.blur(); }}
-            >
-              <Menu size={20} aria-hidden="true" /><span>Profile</span>
-            </button>
+            <ProfileToggle />
             <div className="site-header">
-              <div className="header-nav-wrap"><SectionNavigation activeSection={activeSection} onNavigate={beginAnchorNavigation} /></div>
+              <div className="header-nav-wrap"><SectionNavigation activeSection={detailProject ? "#projects" : isHome ? activeSection : ""} fromDetail={!isHome} onNavigate={isHome ? beginAnchorNavigation : undefined} /></div>
               <span className="site-scroll-progress" ref={scrollProgressRef} aria-hidden="true" />
             </div>
             <ThemeToggle />
           </header>
           <main id="main-content" tabIndex={-1} className="content-body portfolio-main">
+            {detailProject ? <ProjectCaseStudy key={detailProject.id} project={detailProject} onAsk={(question) => void ask(question)} /> : !isHome ? <NotFoundSection /> : <>
             <motion.section id="about" variants={stagger} initial={false} animate="show" className="narrative-shell hero-section anchor-section">
               <div className="narrative-section hero-layout">
                 <div className="hero-copy">
@@ -548,50 +470,26 @@ export function PortfolioPage() {
             <motion.section id="projects" variants={stagger} initial="hidden" whileInView="show" viewport={viewport} className="narrative-shell anchor-section">
               <div className="narrative-section space-y-8 p-6 sm:p-10">
                 <motion.h2 variants={fadeUp} className="section-title text-white">Projects</motion.h2>
-                <article id={`project-${featuredProject.id}`} className="project-card project-card-featured">
-                  <ProjectVisual variant="talent" />
-                  <div className="space-y-5">
-                    <h3 className="text-3xl font-semibold tracking-tight text-white">{featuredProject.title}</h3>
-                    <p className="project-period">{featuredProject.subtitle} · {featuredProject.period}</p>
-                    <p className="project-summary text-slate-300">{featuredProject.description}</p>
-                    <p className="project-outcome">{featuredProject.impact}</p>
-                    <details className="project-details">
-                      <summary>Explore project<span className="sr-only">: {featuredProject.title}</span></summary>
-                      <div className="project-story-grid project-card-story">
-                        <div className="project-story-card"><p className="project-flow-label">Problem</p><p className="project-flow-value">{featuredProject.problem}</p></div>
-                        <div className="project-story-card"><p className="project-flow-label">What I built</p><p className="project-flow-value">{featuredProject.solution}</p></div>
-                        <div className="project-story-card project-story-card-impact"><p className="project-flow-label">Result</p><p className="project-flow-value">{featuredProject.impact}</p></div>
-                      </div>
-                      <ProjectShots images={featuredProject.images} />
-                    </details>
-                  </div>
-                  <div className="flex flex-wrap gap-2">{featuredProject.stack.map((item) => <span key={item} className="stack-chip">{item}</span>)}</div>
-                  <a href="#contact" onClick={() => beginAnchorNavigation("#contact")} className="project-card-link">Discuss this project<ArrowUpRight className="h-4 w-4" /></a>
-                </article>
-                <motion.div variants={stagger} className="project-grid">
-                  {remainingProjects.map((project, index) => (
-                    <article key={project.id} id={`project-${project.id}`} hidden={index > 1 && !showMoreProjects} className={`project-card group ${projectRowAccents[index % projectRowAccents.length]}`}>
-                      {index < 2 && <ProjectVisual variant={index === 0 ? "claims" : "fax"} />}
-                      <div className="space-y-2">
-                        <h3 className="text-2xl font-semibold tracking-tight text-white">{project.title}</h3>
-                        <p className="project-period">{project.period}</p>
-                      </div>
-                      <p className="text-sm leading-7 text-slate-300">{project.description}</p>
-                      <p className="project-outcome">{project.impact}</p>
-                      <details className="project-details">
-                        <summary>Explore project<span className="sr-only">: {project.title}</span></summary>
-                        <div className="project-card-story">
-                          <div><p className="project-flow-label">Problem</p><p className="project-flow-value">{project.problem}</p></div>
-                          <div><p className="project-flow-label">What I built</p><p className="project-flow-value">{project.solution}</p></div>
+                <motion.div variants={stagger} className="project-grid case-index-grid">
+                  {projects.map((project, index) => {
+                    const variant = projectVariants[project.id];
+                    const study = caseStudies[project.id];
+                    return (
+                      <article key={project.id} id={`project-${project.id}`} hidden={index >= featuredCount && !showMoreProjects} className={`project-card group ${projectRowAccents[index % projectRowAccents.length]}`}>
+                        {variant ? <ProjectVisual variant={variant} /> : null}
+                        <div className="space-y-2">
+                          <p className="case-card-category">{study.category}{study.status.startsWith("Current") ? " · Current" : ""}</p>
+                          <h3 className="text-2xl font-semibold tracking-tight text-white">{project.title}</h3>
+                          <p className="project-period">{project.period}</p>
                         </div>
-                        <ProjectShots images={project.images} />
-                      </details>
-                      <div className="flex flex-wrap gap-2">{project.stack.map((item) => <span key={item} className="stack-chip stack-chip-sm">{item}</span>)}</div>
-                      <a href={project.href ?? "#contact"} onClick={project.href ? undefined : () => beginAnchorNavigation("#contact")} target={project.href ? "_blank" : undefined} rel={project.href ? "noreferrer" : undefined} className="project-card-link" aria-label={`${project.href ? "View live project" : "Discuss project"}: ${project.title}`}>
-                        <span>{project.href ? "View live project" : "Discuss this project"}</span><ArrowUpRight className="h-4 w-4" />
-                      </a>
-                    </article>
-                  ))}
+                        <p className="text-sm leading-7 text-slate-300">{project.description}</p>
+                        <p className="case-card-role"><strong>My part:</strong> {study.role}</p>
+                        <p className="project-outcome">{project.impact}</p>
+                        <div className="flex flex-wrap gap-2">{project.stack.slice(0, 6).map(item => <span key={item} className="stack-chip stack-chip-sm">{item}</span>)}{project.stack.length > 6 ? <span className="stack-chip stack-chip-sm">+{project.stack.length - 6}</span> : null}</div>
+                        <Link href={projectPath(project.id)} className="project-card-link case-explore" aria-label={`Explore project: ${project.title}`}>Explore project <ArrowUpRight className="h-4 w-4" /></Link>
+                      </article>
+                    );
+                  })}
                 </motion.div>
                 <button type="button" className="hero-secondary-button" aria-expanded={showMoreProjects} onClick={() => setShowMoreProjects(!showMoreProjects)}>{showMoreProjects ? "Show fewer projects" : "More projects"}</button>
               </div>
@@ -617,6 +515,17 @@ export function PortfolioPage() {
               <div className="narrative-section space-y-5 p-6 sm:p-8">
                 <motion.h2 variants={fadeUp} className="section-title text-white">Skills</motion.h2>
                 <motion.div variants={fadeUp}><SkillsGalaxy focus={guideOpen ? focusSkill : null} onPick={askAboutSkill} /></motion.div>
+                <div className="case-evidence-strip">
+                  <h3>Skills in practice</h3>
+                  <p>Where the skills above were used in real work. Press a skill in the galaxy and Nebo shows the evidence. Training badges are listed separately below.</p>
+                  <div className="case-evidence-grid">{[
+                    { id: "civicdesk" as const, title: "AWS & full-stack delivery (hands-on)", tools: "Next.js · Fastify · PostgreSQL · Cognito · ECS · ECR · RDS · Terraform · Docker" },
+                    { id: "talentmatch" as const, title: "Applied AI & full stack", tools: "Python · FastAPI · React · Azure OpenAI" },
+                    { id: "claims" as const, title: "Search and data engineering", tools: "Document Intelligence · Fabric · Azure AI Search" },
+                    { id: "fax" as const, title: "Document workflows", tools: "Content Understanding · Logic Apps · Azure Functions" },
+                    { id: "mediassist" as const, title: "Voice and agents", tools: "ElevenLabs · RAG · Microsoft Graph" },
+                  ].map(item => <Link key={item.id} href={projectPath(item.id)}><strong>{item.title} <ArrowUpRight size={14} /></strong><span>{item.tools}</span></Link>)}</div>
+                </div>
               </div>
             </motion.section>
 
@@ -680,12 +589,13 @@ export function PortfolioPage() {
                 </div>
               </div>
             </motion.section>
+            </>}
           </main>
           <BackToTop focusTargetId="main-content" />
         </div>
         <Nebo guide={guide} />
         {Game ? <Game onClose={stop} onOpenProject={openProject} /> : null}
-      </div>
+      </ProfileScene>
     </MotionConfig>
   );
 }

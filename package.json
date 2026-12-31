@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "node -e \"console.log('\\n  \\x1b[36m-> Portfolio:\\x1b[0m  \\x1b[4mhttp://localhost:3000/Aman_Rakhade_Portfolio\\x1b[0m\\n')\" && next dev --webpack",
-    "build": "next build",
+    "build": "next build && node scripts/flatten-segments.mjs",
     "start": "serve out",
-    "preview": "npm run build && serve -s out -l 3000",
+    "preview": "npm run build && serve out -l 3000",
     "lint": "eslint",
     "dev:ai": "node --no-warnings assistant/dev.ts",
+    "mock:ai": "node --no-warnings assistant/mock-model.ts",
     "test": "node --no-warnings --test tests/*.test.ts"
   },
   "dependencies": {
